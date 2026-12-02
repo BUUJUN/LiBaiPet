@@ -1,0 +1,11 @@
+{
+  "name": "libai-desktop-pet",
+  "version": "1.0.0",
+  "description": "李白 · 桌面灰狸花猫",
+  "main": "main.js",
+  "private": true,
+  "dependencies": {
+    "electron": "^45.6.0",
+    "uiohook-napi": "^1.5.5"
+  }
+}
