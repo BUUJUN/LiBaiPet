@@ -121,6 +121,18 @@
   /* 走路：小碎步弹跳 */
   #cat.walking .catSvg{animation:hop .42s ease-in-out infinite;}
   #cat.walking .tail{animation-duration:1s;}
+  /* 入睡过渡：从坐姿慢慢趴下去，结束后交给 sleepbreathe 无缝接上 */
+  #cat.dozing .catSvg{animation:dozeDown .9s cubic-bezier(.33,0,.25,1) forwards;}
+  #cat.dozing .eyes{opacity:0;}
+  #cat.dozing .eyes-closed{opacity:1;}
+  #cat.dozing .tail{animation:wagSlow 5s ease-in-out infinite;}
+  @keyframes dozeDown{
+    0%{transform:scale(1,1) translateY(0);}
+    30%{transform:scale(1.008,.988) translateY(2px);}
+    64%{transform:scale(1.02,.962) translateY(5px);}
+    100%{transform:scale(1.025,.945) translateY(7px);}
+  }
+
   #cat.sleeping .catSvg{animation:sleepbreathe 4.6s ease-in-out infinite;}
   #cat.sleeping .eyes{opacity:0;}
   #cat.sleeping .eyes-closed{opacity:1;}
@@ -269,6 +281,16 @@
   /* 蓝猫睡觉 = 趴平在键盘上 */
   #cat[data-skin="capoo"] .capoo-flat{display:none;}
   #cat[data-skin="capoo"].sleeping .capoo-awake{display:none;}
+  #cat[data-skin="capoo"].dozing .capoo-awake{
+    animation:capooMelt .9s cubic-bezier(.33,0,.25,1) forwards;
+    transform-box:fill-box;transform-origin:50% 100%;
+  }
+  @keyframes capooMelt{
+    0%{transform:translateY(0) scale(1,1);}
+    58%{transform:translateY(5px) scale(1.03,.78);}
+    100%{transform:translateY(10px) scale(1.06,.5);}
+  }
+
   #cat[data-skin="capoo"].sleeping .capoo-flat{
     display:block;
     transform-box:fill-box;transform-origin:50% 100%;
@@ -1097,19 +1119,37 @@
     scheduleIdle(5000);
   }
 
+  let sleepTimer = null;
+
+  function cancelDoze() {
+    if (sleepTimer) { clearTimeout(sleepTimer); sleepTimer = null; }
+    cat.classList.remove('dozing');
+  }
+
   function goSleep() {
-    if (S.mode === 'sleep' || S.dragging) return;
+    if (S.dragging) return;
+    if (sleepTimer) { cancelDoze(); return; }   // 趴下到一半再点一次 = 叫停
+    if (S.mode === 'sleep') return;
+
     if (S.typing) endTyping();
-    setMode('sleep');
     S.vx = 0;
-    /* 记住睡下时的鼠标位置：之后移动超过 80px 才会被吵醒 */
     S.sleepAnchor = S.cursor.seen ? { x: S.cursor.x, y: S.cursor.y } : { x: S.x, y: GROUND + 60 };
     S.sleepGuard = Date.now() + 1200;
-    say('困了…晚安喵', 2200);
-    scheduleIdle(20000);
+    targetX = null;
+    say('困了…晚安喵', 2000);
+
+    /* 第一段：慢慢趴下去；第二段：进入睡眠呼吸 */
+    cat.classList.add('dozing');
+    sleepTimer = setTimeout(() => {
+      sleepTimer = null;
+      cat.classList.remove('dozing');
+      setMode('sleep');
+      scheduleIdle(20000);
+    }, 900);
   }
 
   function pet() {
+    cancelDoze();
     wake(true);
     S.lastAct = Date.now();
     setMode('idle');
@@ -1121,6 +1161,7 @@
   }
 
   function feed() {
+    cancelDoze();
     wake(true);
     S.lastAct = Date.now();
     if (S.mode === 'air' || S.mode === 'drag') return;
@@ -1138,6 +1179,7 @@
   }
 
   function jump() {
+    cancelDoze();
     if (S.mode === 'air' || S.mode === 'drag') return;
     wake(true);
     S.lastAct = Date.now();
@@ -1256,6 +1298,7 @@
   let targetSpeed = 0;
 
   function walkTo(x, speed) {
+    cancelDoze();
     if (S.typing) endTyping();
     targetX = clamp(x, catW / 2 + 8, W - catW / 2 - 8);
     targetSpeed = speed || 190;
@@ -1567,6 +1610,7 @@
   let tapToggle = false;
 
   function startTyping() {
+    if (sleepTimer) return;      // 正在趴下，别弹键盘
     if (!S.typing) {
       S.typing = true;
       cat.classList.add('typing');
@@ -1648,7 +1692,7 @@
     S.lastAct = Date.now();
 
     /* 睡着时：不睁眼、不敲键盘，只动耳朵 / 冒梦话字母 */
-    if (S.mode === 'sleep') {
+    if (S.mode === 'sleep' || (sleepTimer && kind === 'm')) {
       if (kind === 'm') doEarTwitch(data);
       else if (data) dreamLetter(data);
       scheduleIdle(30000);
