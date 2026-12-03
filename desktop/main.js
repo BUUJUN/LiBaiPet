@@ -16,6 +16,7 @@ let ignoring = true;
 let chaseOn = false;
 let onTop = true;
 let mimicOn = true;
+let petScale = 1;
 let inputHook = null;
 let lastInputSent = 0;
 
@@ -140,15 +141,29 @@ ipcMain.on('pet:over', (_e, over) => {
 
 ipcMain.on('pet:quit', () => app.quit());
 
+/* 渲染层改完尺寸后回传，保证菜单里的单选状态是准的 */
+ipcMain.on('pet:scale-sync', (_e, v) => {
+  const n = Number(v);
+  if (isFinite(n) && n > 0) petScale = n;
+});
+
 /* ---------------- 右键菜单 ---------------- */
 ipcMain.on('pet:menu', () => {
   if (!win) return;
-  const send = name => win && win.webContents.send('pet:command', name);
+  const send = (name, payload) => win && win.webContents.send('pet:command', name, payload);
 
   const menu = Menu.buildFromTemplate([
     { label: '喂小鱼干', click: () => send('feed') },
     { label: '摸摸头', click: () => send('pet') },
     { label: '睡觉 / 起床', click: () => send('sleep') },
+    {
+      label: '尺寸',
+      submenu: [
+        { label: '小', type: 'radio', checked: Math.abs(petScale - 0.8) < 0.06, click: () => send('scale', '0.8') },
+        { label: '中（默认）', type: 'radio', checked: Math.abs(petScale - 1) < 0.06, click: () => send('scale', '1') },
+        { label: '大', type: 'radio', checked: Math.abs(petScale - 1.3) < 0.06, click: () => send('scale', '1.3') }
+      ]
+    },
     { type: 'separator' },
     {
       label: '模仿打字 / 点击', type: 'checkbox', checked: mimicOn,
@@ -176,6 +191,60 @@ ipcMain.on('pet:menu', () => {
 });
 
 /* ---------------- 托盘 ---------------- */
+function buildTrayMenu() {
+  const login = app.getLoginItemSettings({
+    path: process.execPath,
+    args: [__dirname]
+  }).openAtLogin;
+
+  const cmd = (name, payload) => win && win.webContents.send('pet:command', name, payload);
+
+  return Menu.buildFromTemplate([
+    { label: '李白 · 桌面猫', enabled: false },
+    { type: 'separator' },
+    { label: '显示 / 隐藏', click: toggleVisible },
+    {
+      label: '叫它过来',
+      click: () => {
+        if (!win) return;
+        win.show();
+        const p = screen.getCursorScreenPoint();
+        const b = win.getBounds();
+        win.webContents.send('pet:command', 'come', { x: p.x - b.x, y: p.y - b.y });
+      }
+    },
+    {
+      label: '尺寸',
+      submenu: [
+        { label: '小', type: 'radio', checked: Math.abs(petScale - 0.8) < 0.06, click: () => cmd('scale', '0.8') },
+        { label: '中（默认）', type: 'radio', checked: Math.abs(petScale - 1) < 0.06, click: () => cmd('scale', '1') },
+        { label: '大', type: 'radio', checked: Math.abs(petScale - 1.3) < 0.06, click: () => cmd('scale', '1.3') }
+      ]
+    },
+    { type: 'separator' },
+    {
+      label: '跟着鼠标跑', type: 'checkbox', checked: chaseOn,
+      click: item => { chaseOn = item.checked; win && win.webContents.send('pet:chase-changed', chaseOn); }
+    },
+    {
+      label: '模仿打字 / 点击', type: 'checkbox', checked: mimicOn,
+      click: item => setMimic(item.checked)
+    },
+    {
+      label: '开机自动启动', type: 'checkbox', checked: login,
+      click: item => {
+        app.setLoginItemSettings({
+          openAtLogin: item.checked,
+          path: process.execPath,
+          args: [__dirname]
+        });
+      }
+    },
+    { type: 'separator' },
+    { label: '退出', click: () => app.quit() }
+  ]);
+}
+
 function buildTray() {
   let img = nativeImage.createFromPath(path.join(ASSETS, 'tray.png'));
   if (img.isEmpty()) {
@@ -183,55 +252,11 @@ function buildTray() {
   }
   tray = new Tray(img);
 
-  const refresh = () => {
-    const login = app.getLoginItemSettings({
-      path: process.execPath,
-      args: [__dirname]
-    }).openAtLogin;
-
-    tray.setContextMenu(Menu.buildFromTemplate([
-      { label: '李白 · 桌面猫', enabled: false },
-      { type: 'separator' },
-      { label: '显示 / 隐藏', click: toggleVisible },
-      {
-        label: '叫它过来',
-        click: () => {
-          if (!win) return;
-          win.show();
-          const p = screen.getCursorScreenPoint();
-          const b = win.getBounds();
-          win.webContents.send('pet:command', 'come', { x: p.x - b.x, y: p.y - b.y });
-        }
-      },
-      { type: 'separator' },
-      {
-        label: '跟着鼠标跑', type: 'checkbox', checked: chaseOn,
-        click: item => { chaseOn = item.checked; win && win.webContents.send('pet:chase-changed', chaseOn); }
-      },
-      {
-        label: '模仿打字 / 点击', type: 'checkbox', checked: mimicOn,
-        click: item => { setMimic(item.checked); tray._refresh && tray._refresh(); }
-      },
-      {
-        label: '开机自动启动', type: 'checkbox', checked: login,
-        click: item => {
-          app.setLoginItemSettings({
-            openAtLogin: item.checked,
-            path: process.execPath,
-            args: [__dirname]
-          });
-          refresh();
-        }
-      },
-      { type: 'separator' },
-      { label: '退出', click: () => app.quit() }
-    ]));
-  };
-
   tray.setToolTip('李白 · 桌面猫');
   tray.on('click', toggleVisible);
-  refresh();
-  tray._refresh = refresh;
+  tray.on('right-click', () => {
+    if (tray && !tray.isDestroyed()) tray.popUpContextMenu(buildTrayMenu());
+  });
 }
 
 function toggleVisible() {

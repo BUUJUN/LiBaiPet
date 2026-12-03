@@ -57,7 +57,9 @@
 
   #shadow{
     position:absolute;left:0;bottom:calc(var(--ground) - 9px);
-    width:112px;height:22px;border-radius:50%;
+    width:calc(var(--catw, 172px) * .56);
+    height:calc(var(--catw, 172px) * .105);
+    border-radius:50%;
     background:rgba(62,68,84,.16);
     filter:blur(6px);
     transform-origin:center;
@@ -68,7 +70,7 @@
   /* ---------- 猫咪 ---------- */
   #cat{
     position:absolute;left:0;bottom:var(--ground);
-    width:clamp(158px, 19vw, 206px);
+    width:var(--catw, 172px);
     z-index:4;
     will-change:transform;
     touch-action:none;
@@ -659,6 +661,35 @@
     catH = cat.offsetHeight || 186;
   }
 
+  /* ---------------- 尺寸 ---------------- */
+  const CAT_W_MAX = 172, CAT_W_MIN = 132, CAT_W_VW = 0.155;
+
+  function baseCatWidth() {
+    return Math.min(CAT_W_MAX, Math.max(CAT_W_MIN, W * CAT_W_VW));
+  }
+
+  function loadScale() {
+    try {
+      const v = parseFloat(localStorage.getItem('libai-scale'));
+      if (isFinite(v)) return Math.min(1.6, Math.max(0.6, v));
+    } catch (_) {}
+    return 1;
+  }
+
+  function applyScale(sc, persist) {
+    S.scale = Math.min(1.6, Math.max(0.6, sc));
+    root.style.setProperty('--catw', (baseCatWidth() * S.scale).toFixed(1) + 'px');
+    measure();
+    S.x = clamp(S.x, catW / 2 + 4, W - catW / 2 - 4);
+    render(true);
+    if (persist) {
+      try { localStorage.setItem('libai-scale', S.scale.toFixed(2)); } catch (_) {}
+    }
+    if (DESKTOP && window.petAPI && window.petAPI.syncScale) {
+      window.petAPI.syncScale(S.scale);
+    }
+  }
+
   /* ---------------- 状态 ---------------- */
   const S = {
     x: 0,
@@ -670,6 +701,7 @@
     chase: false,
     typing: false,
     mimic: true,
+    scale: 1,
     lastAct: Date.now(),
     cursor: { x: 0, y: 0, at: 0, seen: false }
   };
@@ -689,7 +721,7 @@
     }
     const lift = Math.min(S.y / 460, 0.5);
     shadowEl.style.transform =
-      `translate3d(${(S.x - 59).toFixed(2)}px, 0, 0) scale(${(1 - lift).toFixed(3)})`;
+      `translate3d(${(S.x - catW * 0.28).toFixed(2)}px, 0, 0) scale(${(1 - lift).toFixed(3)})`;
     shadowEl.style.opacity = (0.85 - lift * 0.95).toFixed(2);
   }
 
@@ -1081,6 +1113,13 @@
     }
   }
 
+  /* Ctrl + 滚轮：连续调整大小（桌面版/网页版都可用） */
+  cat.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    applyScale(S.scale + (e.deltaY > 0 ? -0.06 : 0.06), true);
+  }, { passive: false });
+
   /* ---------------- 鼠标位置：追 + 眼神 ---------------- */
   let lastPointer = { x: 0, y: 0, at: 0 };
 
@@ -1098,7 +1137,8 @@
       const r = cat.getBoundingClientRect();
       const hx = r.left + r.width / 2;
       const hy = r.top + r.height * 0.4;
-      const gx = clamp((e.clientX - hx) / 55, -3.4, 3.4);
+      // 猫朝左时整只猫被 scaleX(-1) 镜像，x 方向要再乘一次朝向才不会被翻转
+      const gx = clamp((e.clientX - hx) / 55, -3.4, 3.4) * S.facing;
       const gy = clamp((e.clientY - hy) / 55, -2.8, 2.8);
       cat.style.setProperty('--gx', gx.toFixed(2) + 'px');
       cat.style.setProperty('--gy', gy.toFixed(2) + 'px');
@@ -1242,10 +1282,13 @@
       if (data) popLetter(data);
     } else {
       // 鼠标点击：爪子不动，只抖对应的耳朵（1=左键 2=右键 3=中键）
+      // 猫朝左时画面是镜像的，耳朵的“视觉左右”要和实际 DOM 侧互换
       const btn = String(data || '1');
-      if (btn === '2') tapEar('r');
+      const flip = S.facing === -1;
+      const map = side => (flip ? (side === 'l' ? 'r' : 'l') : side);
+      if (btn === '2') tapEar(map('r'));
       else if (btn === '3') { tapEar('l'); tapEar('r'); }
-      else tapEar('l');
+      else tapEar(map('l'));
     }
   }
 
@@ -1261,6 +1304,7 @@
       if (name === 'feed') feed();
       else if (name === 'pet') pet();
       else if (name === 'sleep') { if (S.mode === 'sleep') wake(false); else goSleep(); }
+      else if (name === 'scale') { applyScale(Number(payload) || 1, true); }
       else if (name === 'come') {
         if (payload) walkTo(payload.x, 260);
         say('我来啦~', 1600);
@@ -1293,9 +1337,11 @@
   /* ---------------- 尺寸变化 ---------------- */
   function onResize() {
     const oldW = W;
+    const ratio = oldW ? W / oldW : 1;
     measure();
-    if (oldW && S.x) S.x = clamp(S.x * (W / oldW), catW / 2 + 2, W - catW / 2 - 2);
-    else S.x = clamp(S.x, catW / 2 + 2, W - catW / 2 - 2);
+    applyScale(S.scale, false);
+    if (oldW) S.x = clamp(S.x * ratio, catW / 2 + 4, W - catW / 2 - 4);
+    else S.x = clamp(S.x, catW / 2 + 4, W - catW / 2 - 4);
     S.y = Math.min(S.y, Math.max(0, H - GROUND - 40));
     render(true);
   }
@@ -1304,6 +1350,7 @@
   /* ---------------- 启动 ---------------- */
   function init() {
     measure();
+    applyScale(loadScale(), false);   // 先定尺寸，后面 x 的边界才是对的
 
     /* 位置记忆（参考 oneko.js 的 localStorage 做法） */
     let saved = null;
