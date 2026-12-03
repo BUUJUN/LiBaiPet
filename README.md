@@ -125,41 +125,89 @@ npx electron .
 
 「构建」在本项目里就是**拼接一个自包含目录**：Electron 运行时 + 应用代码 + 原生依赖。
 
-先进入 `cat-pet\` 目录，再用 Git Bash 一次性执行（下面命令都是相对 `cat-pet\` 的）：
+### 4.1 一条命令
 
 ```bash
-# 1) 清空并创建成品目录
-rm -rf dist/LiBaiPet
-mkdir -p dist/LiBaiPet/app
+cd cat-pet
+./build.sh
+```
 
-# 2) 拷 Electron 运行时
+默认输出到 **`<build.sh 所在目录>/dist/LiBaiPet`**，和你在哪个目录执行无关。
+
+### 4.2 指定输出目录
+
+```bash
+./build.sh ~/Desktop/LiBaiPet          # 相对路径：按「当前工作目录」解析
+./build.sh "D:/portable/LiBaiPet"      # 盘符写法
+./build.sh /d/portable/LiBaiPet        # Git Bash 写法
+./build.sh -h                          # 帮助
+```
+
+| 传入参数 | 实际输出目录 |
+|---|---|
+| 不传 | `<脚本所在目录>/dist/LiBaiPet` |
+| 相对路径 `out/pet` | `<当前工作目录>/out/pet` |
+| `D:/x/pet`、`/d/x/pet` | 原样 |
+
+**安全约束**：若目标目录已存在、但不像构建产物（既没有 `electron.exe`，也没有 `app/index.html`），
+脚本会拒绝删除并报错退出，避免 `rm -rf` 误伤。
+
+### 4.3 脚本做了什么
+
+1. 校验 `desktop/node_modules/electron/dist` 是否存在（缺了提示去看 3.2）
+2. 清理上一次的产物（带上面的安全判断）
+3. 拷 Electron 运行时 → 输出目录
+4. 拷 `index.html`、`main.js`、`preload.js`、`package.json`、`assets/`
+5. 拷原生依赖 `uiohook-napi` + `node-gyp-build`
+6. 拷 `使用说明.txt` 与 `launcher/启动李白.cmd`
+
+产物约 359 MB：
+
+```
+LiBaiPet/
+├─ 启动李白.cmd       ← 双击这个
+├─ 使用说明.txt
+├─ electron.exe + dll / pak / locales / resources
+└─ app/
+   ├─ index.html · main.js · preload.js · package.json
+   ├─ assets/
+   └─ node_modules/uiohook-napi/
+```
+
+### 4.4 启动器行为
+
+`启动李白.cmd` 每次运行会做三件事：
+
+1. 清掉 `ELECTRON_RUN_AS_NODE`（继承到该变量时 electron.exe 会退化成 Node）
+2. **在自身所在目录生成 `桌宠李白.lnk`**
+   - 目标写成**绝对路径**：先创建在 `%TEMP%` 再移动过去，否则 Windows 会优化成
+     `.\electron.exe` 这种相对目标，把 lnk 拖到桌面就失效了
+   - **已存在且指向正确时跳过**，不反复生成、不覆盖用户改过的图标
+   - 整个文件夹搬走后再次运行会**自动修复**指向
+3. 启动 `electron.exe app`
+
+所以绿色包的使用者不需要手动建快捷方式：双击 `启动李白.cmd` 一次，同目录就有
+`桌宠李白.lnk`，拖到桌面/开始菜单即可。
+
+### 4.5 手工等价步骤
+
+不想用脚本时，4.3 的每一步都可以手动执行，本质就是 `cp`：
+
+```bash
 cp -a desktop/node_modules/electron/dist/. dist/LiBaiPet/
-
-# 3) 拷应用代码
 cp index.html dist/LiBaiPet/app/
 cp desktop/main.js desktop/preload.js desktop/package.json dist/LiBaiPet/app/
 cp -r desktop/assets dist/LiBaiPet/app/
-
-# 4) 拷原生依赖（全局键鼠监听，漏了它打字模仿会失效）
 mkdir -p dist/LiBaiPet/app/node_modules
-cp -r desktop/node_modules/uiohook-napi dist/LiBaiPet/app/node_modules/
-cp -r desktop/node_modules/node-gyp-build dist/LiBaiPet/app/node_modules/
-
-# 5) 写启动器（关键是清掉 ELECTRON_RUN_AS_NODE）
-printf '@echo off\r\nset "ELECTRON_RUN_AS_NODE="\r\ncd /d "%%~dp0"\r\nstart "" "%%~dp0electron.exe" "%%~dp0app"\r\n' \
-  > "dist/LiBaiPet/启动李白.cmd"
+cp -r desktop/node_modules/uiohook-napi desktop/node_modules/node-gyp-build dist/LiBaiPet/app/node_modules/
+cp 使用说明.txt launcher/启动李白.cmd dist/LiBaiPet/
 ```
 
-产物：`dist\LiBaiPet\` —— 359 MB，双击 `启动李白.cmd` 即可运行，可整个文件夹压缩分发。
-
-**日常小改动的增量同步**（只改了猫的造型/动画时）：
+**日常小改动**（只改了猫的造型/动画）同步到已有产物：
 
 ```bash
 cp index.html dist/LiBaiPet/app/
 ```
-
-**启动器为什么要写那行 `set`**：`electron.exe` 若继承到 `ELECTRON_RUN_AS_NODE=1`，
-会把自己当 Node 解释器执行 `app` 目录，直接报错退出。启动器里清空它，双击才能正常工作。
 
 ---
 
@@ -180,6 +228,9 @@ cp -a dist/LiBaiPet/. "$DEST/"
 ```
 
 ### 5.2 建快捷方式
+
+> 用绿色包的话**不需要这一步**：双击一次 `启动李白.cmd`，同目录会自动生成 `桌宠李白.lnk`（见 4.4）。
+> 下面适用于把程序装到 `%LOCALAPPDATA%` 的场景。
 
 **手动方式（最简单）**
 
