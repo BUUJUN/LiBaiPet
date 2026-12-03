@@ -192,6 +192,20 @@ function startInputHook() {
     });
     uIOhook.on('mousedown', e => send('m', String(e.button || 1)));
 
+    /* 鼠标移动：单独 70ms 节流，喂给 Capoo 的鼠标微动 */
+    let lastMx = null, lastMy = null, lastMoveAt = 0;
+    uIOhook.on('mousemove', e => {
+      if (!mimicOn || !win || win.isDestroyed()) return;
+      if (lastMx === null) { lastMx = e.x; lastMy = e.y; return; }
+      const now = Date.now();
+      if (now - lastMoveAt < 70) return;
+      lastMoveAt = now;
+      const dx = e.x - lastMx, dy = e.y - lastMy;
+      lastMx = e.x; lastMy = e.y;
+      if (Math.abs(dx) + Math.abs(dy) < 2) return;
+      win.webContents.send('pet:input', 'mm', dx + ',' + dy);
+    });
+
     uIOhook.start();
     inputHook = uIOhook;
     console.log('[pet] input hook ready');
@@ -239,7 +253,7 @@ ipcMain.on('pet:menu', () => {
       label: '形象',
       submenu: [
         { label: '灰狸花（李白）', type: 'radio', checked: petSkin === 'lihua', click: () => send('skin', 'lihua') },
-        { label: '蓝猫（扁平贴纸风）', type: 'radio', checked: petSkin === 'capoo', click: () => send('skin', 'capoo') }
+        { label: 'Capoo（猫猫虫）', type: 'radio', checked: petSkin === 'capoo', click: () => send('skin', 'capoo') }
       ]
     },
     {
@@ -304,7 +318,7 @@ function buildTrayMenu() {
       label: '形象',
       submenu: [
         { label: '灰狸花（李白）', type: 'radio', checked: petSkin === 'lihua', click: () => cmd('skin', 'lihua') },
-        { label: '蓝猫（扁平贴纸风）', type: 'radio', checked: petSkin === 'capoo', click: () => cmd('skin', 'capoo') }
+        { label: 'Capoo（猫猫虫）', type: 'radio', checked: petSkin === 'capoo', click: () => cmd('skin', 'capoo') }
       ]
     },
     {

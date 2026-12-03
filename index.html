@@ -263,6 +263,27 @@
   #cat[data-skin="capoo"].typing .mouth-open{opacity:1;animation:capooTalk .3s ease-in-out infinite alternate;}
   @keyframes capooTalk{from{transform:scale(.95,.92);}to{transform:scale(1.03,1.06);}}
 
+  /* 右爪：默认搭在鼠标上，打字时移到键面（与鼠标微动叠加） */
+  #cat[data-skin="capoo"] .paw-slot-r{
+    transform:translate(calc(var(--pmx, 0px) + var(--prx, 0px)), calc(var(--pmy, 0px) + var(--pry, 0px)));
+    transition:transform .3s cubic-bezier(.3,1.15,.4,1);
+  }
+  #cat[data-skin="capoo"].typing{--prx:-40px;--pry:-1px;}
+
+  /* 鼠标本体跟着真实鼠标微动 */
+  #cat[data-skin="capoo"] .mouse-unit{
+    transform:translate(var(--mx, 0px), var(--my, 0px));
+    transition:transform .09s linear;
+  }
+
+  /* 点击：爪子按下去 */
+  #cat[data-skin="capoo"] .paw-r.press{animation:capooPress .16s ease-out;}
+  @keyframes capooPress{
+    0%{transform:translateY(0) scaleY(1);}
+    45%{transform:translateY(3px) scaleY(.82);}
+    100%{transform:translateY(0) scaleY(1);}
+  }
+
   #cat[data-skin="capoo"].typing .paw-l,
   #cat[data-skin="capoo"].typing .paw-r{transform:translateY(-3px);}
   #cat[data-skin="capoo"].typing .paw-l.tap{animation:capooTapL .12s ease-out;}
@@ -297,7 +318,6 @@
     animation:flatBreathe 4.4s ease-in-out infinite;
   }
   #cat[data-skin="capoo"].sleeping .catSvg{animation:none;}
-  #cat[data-skin="capoo"].sleeping .capoo-monitor{display:none;}
   @keyframes flatBreathe{
     0%,100%{transform:scaleY(1);}
     50%{transform:scaleY(1.015);}
@@ -764,78 +784,84 @@
       </svg>
 
       <svg class="catSvg skin-capoo" viewBox="0 4 200 196" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <!-- 背后的显示器 -->
-        <rect class="capoo-monitor" x="112" y="4" width="80" height="82" rx="13" fill="#4B4F57" stroke="#3C3D42" stroke-width="4"/>
-
-        <!-- 桌面 -->
-        <rect x="1" y="182" width="198" height="13" rx="4" fill="#FFFFFF" stroke="#3C3D42" stroke-width="4"/>
-
-        <!-- ========== 坐姿 ========== -->
+        <!-- ========== 坐姿（猫在桌后，桌上键盘 + 鼠标） ========== -->
         <g class="capoo-awake">
-          <path class="tail" d="M170 118 q26 6 23 28 q-3 14 -19 12"
-                fill="#5FC5E8" stroke="#3C3D42" stroke-width="4" stroke-linecap="round"/>
-
+          <!-- 耳朵 -->
           <g class="ear-unit ear-unit-l">
-            <path d="M62 56 L34 4 L96 28 Z" fill="#5FC5E8" stroke="#3C3D42" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M46 58 L26 0 L98 22 Z" fill="#63C9E9" stroke="#2E3A42" stroke-width="4.6" stroke-linejoin="round"/>
           </g>
           <g class="ear-unit ear-unit-r">
-            <path d="M138 56 L166 4 L104 28 Z" fill="#5FC5E8" stroke="#3C3D42" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M154 58 L174 0 L102 22 Z" fill="#63C9E9" stroke="#2E3A42" stroke-width="4.6" stroke-linejoin="round"/>
           </g>
 
-          <path class="body" d="M100 20 C54 20 26 56 26 100 C26 150 42 184 100 184 C158 184 174 150 174 100 C174 56 146 20 100 20 Z"
-                fill="#5FC5E8" stroke="#3C3D42" stroke-width="4"/>
+          <!-- 身体：头身一体的一团 -->
+          <path class="body" d="M100 16 C50 16 24 56 24 102 C24 150 42 186 100 186 C158 186 176 150 176 102 C176 56 150 16 100 16 Z"
+                fill="#63C9E9" stroke="#2E3A42" stroke-width="4.6"/>
 
+          <!-- 眼睛 -->
           <g class="gaze">
-            <g class="eyes" fill="#3C3D42">
-              <ellipse cx="76" cy="92" rx="6.6" ry="7.2"/>
-              <ellipse cx="124" cy="92" rx="6.6" ry="7.2"/>
+            <g class="eyes" fill="#2E3A42">
+              <circle cx="74" cy="94" r="6.4"/>
+              <circle cx="126" cy="94" r="6.4"/>
             </g>
-            <g class="eyes-closed" fill="none" stroke="#3C3D42" stroke-width="4.6" stroke-linecap="round">
-              <path d="M66 94 q10 -10 20 0"/>
-              <path d="M114 94 q10 -10 20 0"/>
+            <g class="eyes-closed" fill="none" stroke="#2E3A42" stroke-width="4.6" stroke-linecap="round">
+              <path d="M64 96 q10 -10 20 0"/>
+              <path d="M116 96 q10 -10 20 0"/>
             </g>
           </g>
 
-          <ellipse cx="56" cy="108" rx="11" ry="6" fill="#FF9DA8" opacity=".5"/>
-          <ellipse cx="144" cy="108" rx="11" ry="6" fill="#FF9DA8" opacity=".5"/>
+          <!-- 嘴：平时一条笑线，打字时张开 -->
+          <path class="mouth" d="M84 126 q16 11 32 0" fill="none" stroke="#2E3A42" stroke-width="4.6" stroke-linecap="round"/>
+          <path class="mouth-open" d="M72 116 q28 -14 56 0 q-5 44 -28 44 q-23 0 -28 -44 Z"
+                fill="#F2606B" stroke="#2E3A42" stroke-width="4.2" stroke-linejoin="round" opacity="0"/>
 
-          <path class="mouth" d="M88 118 q12 10 24 0" fill="none" stroke="#3C3D42" stroke-width="4.2" stroke-linecap="round"/>
-          <path class="mouth-open" d="M72 106 q28 -16 56 0 q-6 44 -28 44 q-22 0 -28 -44 Z"
-                fill="#F2666B" stroke="#3C3D42" stroke-width="4" stroke-linejoin="round" opacity="0"/>
-
-          <g class="squiggle" stroke="#3C3D42" stroke-width="3.6" stroke-linecap="round" fill="none">
+          <!-- 打字时的抖动线 -->
+          <g class="squiggle" stroke="#2E3A42" stroke-width="3.6" stroke-linecap="round" fill="none">
             <path d="M44 38 q-8 -4 -7 -13"/>
             <path d="M36 45 q-9 -4 -9 -15"/>
             <path d="M28 53 q-10 -4 -11 -16"/>
           </g>
 
+          <!-- 桌面 -->
+          <rect x="1" y="176" width="198" height="16" rx="4" fill="#FFFFFF" stroke="#2E3A42" stroke-width="4"/>
+
+          <!-- 键盘 -->
           <g class="kbd">
-          <rect x="42" y="172" width="116" height="22" rx="7" fill="#5B616A" stroke="#3C3D42" stroke-width="4"/>
-          <g fill="#9AA1AA">
-            <rect x="48.0" y="177" width="12.3" height="5.6" rx="2"/>
-            <rect x="63.3" y="177" width="12.3" height="5.6" rx="2"/>
-            <rect x="78.6" y="177" width="12.3" height="5.6" rx="2"/>
-            <rect x="93.9" y="177" width="12.3" height="5.6" rx="2"/>
-            <rect x="109.2" y="177" width="12.3" height="5.6" rx="2"/>
-            <rect x="124.5" y="177" width="12.3" height="5.6" rx="2"/>
-            <rect x="139.8" y="177" width="12.3" height="5.6" rx="2"/>
-            <rect x="48.0" y="184.5" width="12.3" height="5.6" rx="2"/>
-            <rect x="63.3" y="184.5" width="12.3" height="5.6" rx="2"/>
-            <rect x="78.6" y="184.5" width="12.3" height="5.6" rx="2"/>
-            <rect x="93.9" y="184.5" width="58.2" height="5.6" rx="2"/>
-            <rect x="155.1" y="184.5" width="12.3" height="5.6" rx="2"/>
-            <rect x="170.4" y="184.5" width="12.3" height="5.6" rx="2"/>
-          </g>
+            <rect x="26" y="158" width="90" height="26" rx="7" fill="#4E555E" stroke="#2E3A42" stroke-width="4"/>
+            <g fill="#9BA3AC">
+            <rect x="36.0" y="163.5" width="10.5" height="5.5" rx="2"/>
+            <rect x="49.5" y="163.5" width="10.5" height="5.5" rx="2"/>
+            <rect x="63.0" y="163.5" width="10.5" height="5.5" rx="2"/>
+            <rect x="76.5" y="163.5" width="10.5" height="5.5" rx="2"/>
+            <rect x="90.0" y="163.5" width="10.5" height="5.5" rx="2"/>
+            <rect x="103.5" y="163.5" width="10.5" height="5.5" rx="2"/>
+            <rect x="36.0" y="171.5" width="10.5" height="5.5" rx="2"/>
+            <rect x="49.5" y="171.5" width="10.5" height="5.5" rx="2"/>
+            <rect x="63.0" y="171.5" width="24.0" height="5.5" rx="2"/>
+            <rect x="90.0" y="171.5" width="10.5" height="5.5" rx="2"/>
+            <rect x="103.5" y="171.5" width="10.5" height="5.5" rx="2"/>
+            </g>
           </g>
 
-          <ellipse class="paw paw-l" cx="74" cy="170" rx="14" ry="8" fill="#5FC5E8" stroke="#3C3D42" stroke-width="3.6"/>
-          <ellipse class="paw paw-r" cx="126" cy="170" rx="14" ry="8" fill="#5FC5E8" stroke="#3C3D42" stroke-width="3.6"/>
+          <!-- 鼠标（会跟着真实鼠标微动） -->
+          <g class="mouse-unit">
+            <ellipse cx="140" cy="174" rx="18" ry="12" fill="#FFFFFF" stroke="#2E3A42" stroke-width="3.6"/>
+            <path d="M140 162.5 v7" stroke="#2E3A42" stroke-width="3" stroke-linecap="round"/>
+          </g>
+
+          <!-- 爪子：左爪在键盘上，右爪默认搭在鼠标上 -->
+          <g class="paw-slot-l">
+            <ellipse class="paw paw-l" cx="60" cy="162" rx="15" ry="9" fill="#63C9E9" stroke="#2E3A42" stroke-width="3.8"/>
+          </g>
+          <g class="paw-slot-r">
+            <ellipse class="paw paw-r" cx="140" cy="164" rx="14" ry="8.5" fill="#63C9E9" stroke="#2E3A42" stroke-width="3.8"/>
+          </g>
         </g>
 
         <!-- ========== 躺平（睡觉） ========== -->
         <g class="capoo-flat">
-          <rect x="28" y="174" width="144" height="20" rx="7" fill="#5B616A" stroke="#3C3D42" stroke-width="4"/>
-          <g fill="#9AA1AA">
+          <rect x="28" y="174" width="144" height="20" rx="7" fill="#4E555E" stroke="#2E3A42" stroke-width="4"/>
+          <g fill="#9BA3AC">
             <rect x="34" y="178.5" width="12.4" height="5.2" rx="2"/>
             <rect x="49.4" y="178.5" width="12.4" height="5.2" rx="2"/>
             <rect x="64.8" y="178.5" width="12.4" height="5.2" rx="2"/>
@@ -844,30 +870,23 @@
             <rect x="111" y="178.5" width="12.4" height="5.2" rx="2"/>
             <rect x="126.4" y="178.5" width="12.4" height="5.2" rx="2"/>
             <rect x="141.8" y="178.5" width="12.4" height="5.2" rx="2"/>
-            <rect x="34" y="186" width="12.4" height="5.2" rx="2"/>
-            <rect x="49.4" y="186" width="12.4" height="5.2" rx="2"/>
-            <rect x="64.8" y="186" width="12.4" height="5.2" rx="2"/>
-            <rect x="80.2" y="186" width="58" height="5.2" rx="2"/>
-            <rect x="141.8" y="186" width="12.4" height="5.2" rx="2"/>
+            <rect x="34" y="186" width="58" height="5.2" rx="2"/>
+            <rect x="95.6" y="186" width="58" height="5.2" rx="2"/>
           </g>
 
-          <!-- 鼠标 -->
-          <ellipse cx="16" cy="178" rx="11" ry="7.5" fill="#FFFFFF" stroke="#3C3D42" stroke-width="3.2"/>
-          <path d="M16 171.5 v5.5" stroke="#3C3D42" stroke-width="2.8" stroke-linecap="round"/>
+          <ellipse cx="16" cy="178" rx="11" ry="7.5" fill="#FFFFFF" stroke="#2E3A42" stroke-width="3.2"/>
+          <path d="M16 171.5 v5.5" stroke="#2E3A42" stroke-width="2.8" stroke-linecap="round"/>
 
-          <!-- 摊平的一团 -->
           <path d="M40 188 C40 146 62 122 100 122 C138 122 160 146 160 188 Z"
-                fill="#5FC5E8" stroke="#3C3D42" stroke-width="4" stroke-linejoin="round"/>
-          <!-- 小耳朵（点击时也能抖） -->
+                fill="#63C9E9" stroke="#2E3A42" stroke-width="4.4" stroke-linejoin="round"/>
           <g class="ear-unit ear-unit-l">
-            <path d="M60 134 L52 108 L86 124 Z" fill="#5FC5E8" stroke="#3C3D42" stroke-width="3.6" stroke-linejoin="round"/>
+            <path d="M60 134 L52 108 L86 124 Z" fill="#63C9E9" stroke="#2E3A42" stroke-width="3.8" stroke-linejoin="round"/>
           </g>
           <g class="ear-unit ear-unit-r">
-            <path d="M140 134 L148 108 L114 124 Z" fill="#5FC5E8" stroke="#3C3D42" stroke-width="3.6" stroke-linejoin="round"/>
+            <path d="M140 134 L148 108 L114 124 Z" fill="#63C9E9" stroke="#2E3A42" stroke-width="3.8" stroke-linejoin="round"/>
           </g>
 
-          <!-- >_< -->
-          <g stroke="#3C3D42" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <g stroke="#2E3A42" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" fill="none">
             <path d="M72 154 l10 6 l-10 6"/>
             <path d="M128 154 l-10 6 l10 6"/>
             <path d="M86 180 l6 -6 l6 6 l6 -6 l6 6"/>
@@ -1629,7 +1648,7 @@
   }
 
   function tapEar(side) {
-    const el = cat.querySelector(side === 'l' ? '.ear-unit-l' : '.ear-unit-r');
+    const el = cat.querySelector('.skin-' + S.skin + ' .ear-unit-' + (side === 'l' ? 'l' : 'r'));
     if (!el) return;
     el.classList.remove('click');
     el.getBoundingClientRect();
@@ -1638,7 +1657,7 @@
   }
 
   function tapPaw(side) {
-    const el = cat.querySelector(side === 'l' ? '.paw-l' : '.paw-r');
+    const el = cat.querySelector('.skin-' + S.skin + ' .paw-' + (side === 'l' ? 'l' : 'r'));
     if (!el) return;
     el.classList.remove('tap');
     el.getBoundingClientRect();
@@ -1673,6 +1692,36 @@
     setTimeout(() => el.remove(), 3200);
   }
 
+  /* Capoo：鼠标微动（真实鼠标动时，鼠标和搭在上面的爪子轻轻跟着走） */
+  let mouseNudgeTimer = null;
+
+  function onMouseNudge(dx, dy) {
+    if (S.skin !== 'capoo' || S.mode === 'sleep' || S.typing) return;
+    const nx = clamp(dx * 0.5, -4, 4).toFixed(1) + 'px';
+    const ny = clamp(dy * 0.5, -3, 3).toFixed(1) + 'px';
+    cat.style.setProperty('--mx', nx);
+    cat.style.setProperty('--my', ny);
+    cat.style.setProperty('--pmx', nx);
+    cat.style.setProperty('--pmy', ny);
+    clearTimeout(mouseNudgeTimer);
+    mouseNudgeTimer = setTimeout(() => {
+      cat.style.setProperty('--mx', '0px');
+      cat.style.setProperty('--my', '0px');
+      cat.style.setProperty('--pmx', '0px');
+      cat.style.setProperty('--pmy', '0px');
+    }, 200);
+  }
+
+  /* Capoo：点击时搭在鼠标上的爪子按一下 */
+  function pressPaw() {
+    const el = cat.querySelector('.skin-capoo .paw-r');
+    if (!el) return;
+    el.classList.remove('press');
+    el.getBoundingClientRect();
+    el.classList.add('press');
+    setTimeout(() => el.classList.remove('press'), 200);
+  }
+
   /* 点击：只抖对应耳朵（1=左键 2=右键 3=中键），爪子不动 */
   function doEarTwitch(data) {
     const btn = String(data || '1');
@@ -1700,7 +1749,11 @@
       tapToggle = !tapToggle;
       tapPaw(tapToggle ? 'l' : 'r');
       if (data) popLetter(data);
+    } else if (kind === 'mm') {
+      const parts = String(data || '0,0').split(',');
+      onMouseNudge(Number(parts[0]) || 0, Number(parts[1]) || 0);
     } else {
+      if (S.skin === 'capoo') pressPaw();
       doEarTwitch(data);
     }
   }
