@@ -281,6 +281,78 @@
     50%{transform:scaleY(1.015);}
   }
 
+  /* ---------- 闲置小动作 ---------- */
+  #cat.yawning .catSvg{animation:yawnBody 1.7s ease-in-out;}
+  #cat.yawning .eyes{opacity:0;}
+  #cat.yawning .eyes-closed{opacity:1;}
+  #cat.yawning .mouth{opacity:0;}
+  #cat.yawning .mouth-open{
+    opacity:1;transform-box:fill-box;transform-origin:50% 0%;
+    animation:yawnMouth 1.7s ease-in-out;
+  }
+  @keyframes yawnBody{
+    0%,100%{transform:scale(1,1);}
+    42%{transform:scale(1.03,.95) translateY(2px);}
+    64%{transform:scale(1.05,.93) translateY(3px);}
+  }
+  @keyframes yawnMouth{
+    0%{transform:scale(.5,.5);}
+    46%{transform:scale(1.9,2.1);}
+    72%{transform:scale(1.55,1.75);}
+    100%{transform:scale(.5,.5);}
+  }
+
+  #cat.grooming .catSvg{animation:groom 1.9s ease-in-out;}
+  @keyframes groom{
+    0%,100%{transform:rotate(0deg);}
+    18%{transform:rotate(-4deg) translateY(2px);}
+    36%{transform:rotate(-1deg);}
+    58%{transform:rotate(4deg) translateY(2px);}
+    76%{transform:rotate(1deg);}
+  }
+
+  #cat.stretching .catSvg{animation:stretchBody 1.5s ease-in-out;}
+  @keyframes stretchBody{
+    0%,100%{transform:scale(1,1);}
+    30%{transform:scale(.93,1.07) translateY(-3px);}
+    56%{transform:scale(1.06,.95);}
+    80%{transform:scale(.99,1.01);}
+  }
+
+  #cat.playing .gaze{animation:gazeBall 2.9s ease-in-out;}
+  @keyframes gazeBall{
+    0%{transform:translate(-2px,2px);}
+    28%{transform:translate(3px,1px);}
+    58%{transform:translate(-3px,2px);}
+    84%{transform:translate(2px,1px);}
+    100%{transform:translate(0,0);}
+  }
+
+  .yarn{
+    position:absolute;width:30px;height:30px;margin-left:-15px;border-radius:50%;
+    background:radial-gradient(circle at 34% 30%, #FFD7E3, #F086A8 62%, #D2698F);
+    box-shadow:0 5px 10px rgba(120,80,100,.22), inset -3px -3px 7px rgba(150,55,85,.28);
+    animation:yarnRoll 2.9s cubic-bezier(.35,.05,.65,.95) forwards;
+    pointer-events:none;
+  }
+  .yarn::after{
+    content:"";position:absolute;inset:3px;border-radius:50%;
+    border:2px dashed rgba(255,255,255,.85);
+  }
+  .yarn::before{
+    content:"";position:absolute;inset:9px;border-radius:50%;
+    border:1.6px solid rgba(190,70,110,.35);
+  }
+  @keyframes yarnRoll{
+    0%{opacity:0;transform:translateY(0) scale(.4) rotate(0deg);}
+    8%{opacity:1;transform:translateY(-6px) scale(1) rotate(30deg);}
+    26%{transform:translate(calc(var(--roll) * .3), -12px) rotate(150deg);}
+    46%{transform:translate(calc(var(--roll) * .55), 0) rotate(260deg);}
+    66%{transform:translate(calc(var(--roll) * .78), -10px) rotate(380deg);}
+    88%{opacity:1;transform:translate(calc(var(--roll) * .96), 0) rotate(490deg);}
+    100%{opacity:0;transform:translate(var(--roll), -4px) rotate(540deg);}
+  }
+
   /* ---------- 气泡 / 特效 ---------- */
   #bubble{
     position:absolute;left:50%;bottom:calc(100% - 10px);
@@ -917,7 +989,7 @@
   }
 
   /* ---------------- 模式切换 ---------------- */
-  const CLS = ['walking', 'sleeping', 'happy', 'eating', 'airborne'];
+  const CLS = ['walking', 'sleeping', 'happy', 'eating', 'airborne', 'yawning', 'grooming', 'stretching', 'playing'];
 
   function setMode(mode) {
     S.mode = mode;
@@ -998,6 +1070,9 @@
     if (S.mode === 'sleep' || S.dragging) return;
     setMode('sleep');
     S.vx = 0;
+    /* 记住睡下时的鼠标位置：之后移动超过 80px 才会被吵醒 */
+    S.sleepAnchor = S.cursor.seen ? { x: S.cursor.x, y: S.cursor.y } : { x: S.x, y: GROUND + 60 };
+    S.sleepGuard = Date.now() + 1200;
     say('困了…晚安喵', 2200);
     scheduleIdle(20000);
   }
@@ -1054,6 +1129,75 @@
     idleTimer = setTimeout(onIdle, delay || rand(4200, 7800));
   }
 
+  /* ---------------- 闲置小动作 ---------------- */
+  function idleBusy() {
+    return S.typing || S.dragging || S.mode !== 'idle';
+  }
+
+  function act(cls, ms) {
+    cat.classList.remove(cls);
+    cat.getBoundingClientRect();
+    cat.classList.add(cls);
+    setTimeout(() => cat.classList.remove(cls), ms);
+  }
+
+  function actYawn() {
+    if (idleBusy()) return false;
+    S.lastAct = Date.now();
+    act('yawning', 1700);
+    setTimeout(() => say('哈啊——', 1100), 350);
+    return true;
+  }
+
+  function actGroom() {
+    if (idleBusy()) return false;
+    S.lastAct = Date.now();
+    act('grooming', 1900);
+    setTimeout(() => burst(['✨'], 2), 520);
+    return true;
+  }
+
+  function actStretch() {
+    if (idleBusy()) return false;
+    S.lastAct = Date.now();
+    act('stretching', 1500);
+    return true;
+  }
+
+  function actLookAround() {
+    if (idleBusy()) return false;
+    S.lastAct = Date.now();
+    [[-3.4, 0.6], [3.4, 0.4], [0, 0]].forEach((p, i) => setTimeout(() => {
+      cat.style.setProperty('--gx', p[0] + 'px');
+      cat.style.setProperty('--gy', p[1] + 'px');
+    }, i * 430));
+    say('喵？', 900);
+    return true;
+  }
+
+  function actYarn() {
+    if (idleBusy()) return false;
+    S.lastAct = Date.now();
+
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    setFacing(dir);
+
+    const el = document.createElement('div');
+    el.className = 'yarn';
+    el.style.left = (S.x + dir * 16).toFixed(1) + 'px';
+    el.style.bottom = (GROUND + 3) + 'px';
+    el.style.setProperty('--roll', (dir * rand(70, 120)).toFixed(0) + 'px');
+    fx.appendChild(el);
+    setTimeout(() => el.remove(), 3100);
+
+    act('playing', 2900);
+    tapPaw('l');
+    setTimeout(() => tapPaw('r'), 320);
+    setTimeout(() => tapPaw('l'), 660);
+    setTimeout(() => burst(['✨'], 1), 1000);
+    return true;
+  }
+
   function onIdle() {
     if (S.typing) { scheduleIdle(2500); return; }
     if (S.dragging || S.mode === 'air') { scheduleIdle(2500); return; }
@@ -1064,10 +1208,14 @@
     if (idleFor > 22000 && Math.random() < 0.65) { goSleep(); return; }
 
     const r = Math.random();
-    if (r < 0.3) say(pick(LINES.idle), 2200);
-    else if (r < 0.45) burst(['✨', '🎵'], 2);
-    else if (r < 0.6) walkTo(rand(catW / 2 + 24, W - catW / 2 - 24), 150);
-    else if (r < 0.7) flash('happy', 560);
+    if (r < 0.16) say(pick(LINES.idle), 2200);
+    else if (r < 0.34) actYarn();
+    else if (r < 0.48) actYawn();
+    else if (r < 0.60) actGroom();
+    else if (r < 0.72) actLookAround();
+    else if (r < 0.82) actStretch();
+    else if (r < 0.94) walkTo(rand(catW / 2 + 24, W - catW / 2 - 24), 150);
+    else burst(['✨', '🎵'], 2);
 
     scheduleIdle();
   }
@@ -1148,7 +1296,14 @@
     /* 追鼠标 */
     if (S.mode === 'chase') {
       if (S.chase && S.cursor.seen && Date.now() - S.cursor.at < 2600) {
-        targetX = clamp(S.cursor.x, catW / 2 + 8, W - catW / 2 - 8);
+        /* 停在鼠标旁边一个身位左右，别贴脸 */
+        const stand = Math.round(catW * 0.46);
+        const gap = S.cursor.x - S.x;
+        if (Math.abs(gap) > stand) {
+          targetX = clamp(S.cursor.x - Math.sign(gap) * stand, catW / 2 + 8, W - catW / 2 - 8);
+        } else {
+          targetX = null;
+        }
         targetSpeed = 235;
       }
       if (targetX !== null) {
@@ -1163,11 +1318,11 @@
           S.x += Math.sign(dx) * step;
           setFacing(dx > 0 ? 1 : -1);
           if (Math.random() < dt * 5) puff();
-          if (dist < 52 && S.cursor.seen && Math.abs(S.cursor.x - S.x) < 56) {
-            targetX = null;
-            catchCursor();
-          }
         }
+      } else if (S.mode === 'chase') {
+        /* 已经停在合适距离，收工 */
+        setMode('idle');
+        scheduleIdle(rand(2600, 4200));
       }
       render();
     }
@@ -1319,20 +1474,21 @@
       cat.style.setProperty('--gy', gy.toFixed(2) + 'px');
     }
 
-    /* 明显的移动才唤醒并追赶 */
-    const moved = Math.abs(e.clientX - lastPointer.x) + Math.abs(e.clientY - lastPointer.y);
-    if (moved > 6 || S.mode === 'idle') {
-      if (S.mode === 'sleep') {
-        wake(false);
+    /* 睡觉时：只有离开入睡位置足够远才叫醒，避免刚点完「睡觉」就被自己的手吵醒 */
+    if (S.mode === 'sleep') {
+      if (Date.now() > (S.sleepGuard || 0)) {
+        const a = S.sleepAnchor;
+        const far = !a || Math.hypot(e.clientX - a.x, e.clientY - a.y) > 80;
+        if (far) wake(false);
       }
-      if (S.chase && !S.dragging && (S.mode === 'idle' || S.mode === 'chase')) {
-        const dist = Math.abs(e.clientX - S.x);
-        if (dist > 60 && Date.now() - S.lastAct > 120) {
-          startChase();
-        }
-        if (dist < 48 && S.mode === 'idle' && Math.random() < 0.25) {
-          catchCursor();
-        }
+    } else if (S.chase && !S.dragging && (S.mode === 'idle' || S.mode === 'chase')) {
+      const dist = Math.abs(e.clientX - S.x);
+      const stand = Math.round(catW * 0.46);
+      if (dist > stand + 45 && Date.now() - S.lastAct > 120) {
+        startChase();
+      }
+      if (dist < stand + 30 && S.mode === 'idle' && Math.random() < 0.22) {
+        catchCursor();
       }
     }
   }, { passive: true });
