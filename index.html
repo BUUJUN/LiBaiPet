@@ -899,23 +899,23 @@
 
           <!-- 耷拉下去的耳朵（画在身体后面，只露出垂下的部分） -->
           <g class="ear-unit ear-unit-l">
-            <path d="M58 118 L16 134 L54 148 Z"
+            <path d="M68 118 Q32 126 22 146 Q16 158 30 160 Q52 156 68 148 Z"
                   fill="#63C9E9" stroke="#2E3A42" stroke-width="4.2" stroke-linejoin="round"/>
           </g>
           <g class="ear-unit ear-unit-r">
-            <path d="M130 118 L172 134 L134 148 Z"
+            <path d="M120 118 Q156 126 166 146 Q172 158 158 160 Q136 156 120 148 Z"
                   fill="#63C9E9" stroke="#2E3A42" stroke-width="4.2" stroke-linejoin="round"/>
           </g>
 
           <!-- 摊开的一团 -->
-          <path d="M30 184 C30 142 58 118 94 118 C130 118 158 142 158 184 Z"
+          <path d="M30 176 C30 138 58 114 94 114 C130 114 158 138 158 176 Z"
                 fill="#63C9E9" stroke="#2E3A42" stroke-width="4.6" stroke-linejoin="round"/>
 
           <!-- >_< -->
           <g stroke="#2E3A42" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
-            <path d="M66 154 l9 6 l-9 6"/>
-            <path d="M122 154 l-9 6 l9 6"/>
-            <path d="M82 178 l6 -5 l6 5 l6 -5 l6 5"/>
+            <path d="M66 148 l9 6 l-9 6"/>
+            <path d="M122 148 l-9 6 l9 6"/>
+            <path d="M82 170 l6 -5 l6 5 l6 -5 l6 5"/>
           </g>
         </g>
       </svg>
@@ -966,12 +966,25 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   const LINES = {
-    idle: ['喵~', '举头望明月，低头思小鱼干', '我姓李，名白，字喵之', '今天也要元气满满', '我在陪着你呢', '窗外好像有小鸟'],
-    pet:  ['呼噜呼噜…', '好舒服呀~', '再摸一下嘛', '白也最爱你了 ♡', '喵呜~'],
-    catch:['抓到你啦！', '别跑呀~', '喵！'],
-    feed: ['小鱼干！', '好吃！谢谢～', '一斗酒，一条鱼', '嗷呜一口'],
-    wake: ['喵…？', '醒啦醒啦', '谁叫我？']
+    lihua: {
+      idle: ['喵~', '举头望明月，低头思小鱼干', '我姓李，名白，字喵之', '今天也要元气满满', '我在陪着你呢', '窗外好像有小鸟'],
+      pet:  ['呼噜呼噜…', '好舒服呀~', '再摸一下嘛', '白也最爱你了 ♡', '喵呜~'],
+      catch:['抓到你啦！', '别跑呀~', '喵！'],
+      feed: ['小鱼干！', '好吃！谢谢～', '一斗酒，一条鱼', '嗷呜一口'],
+      wake: ['喵…？', '醒啦醒啦', '谁叫我？'],
+      greet: '喵~ 我是李白'
+    },
+    capoo: {
+      idle: ['喵？', '肉肉…想吃肉', '陪你一起发呆', '别摸我尾巴啦', '小鱼干在哪里', '窗外有小鸟！'],
+      pet:  ['咕噜咕噜…', '舒服~', '再摸一下嘛', '喵呜♡', '好痒啦'],
+      catch:['抓到你啦！', '别跑~', '喵！'],
+      feed: ['肉肉！', '还要还要！', '啊呜一口', '好吃！'],
+      wake: ['喵？', '醒啦', '谁叫我？'],
+      greet: '喵？我是 Capoo'
+    }
   };
+
+  const lines = () => LINES[S.skin] || LINES.lihua;
 
   /* ---------------- 尺寸 ---------------- */
   let W = 0, H = 0, GROUND = 150, catW = 190, catH = 186;
@@ -1160,7 +1173,7 @@
     setMode('idle');
     S.lastAct = Date.now();
     if (!silent) {
-      say(pick(LINES.wake));
+      say(pick(lines().wake));
       flash('happy', 520);
     }
     scheduleIdle(5000);
@@ -1200,7 +1213,7 @@
     setMode('idle');
     cat.classList.add('happy');
     setTimeout(() => cat.classList.remove('happy'), 640);
-    say(pick(LINES.pet), 2200);
+    say(pick(lines().pet), 2200);
     burst(['💗', '💕', '❤️'], 7);
     scheduleIdle(6000);
   }
@@ -1215,7 +1228,7 @@
     setTimeout(() => {
       setMode('eat');
       burst(['💗', '✨'], 4);
-      say(pick(LINES.feed), 2400);
+      say(pick(lines().feed), 2400);
       setTimeout(() => {
         setMode('idle');
         scheduleIdle(4000);
@@ -1236,7 +1249,7 @@
 
   function talk() {
     wake(true);
-    say(pick(LINES.idle));
+    say(pick(lines().idle));
     S.lastAct = Date.now();
     scheduleIdle(6000);
   }
@@ -1328,7 +1341,7 @@
     if (idleFor > 22000 && Math.random() < 0.65) { goSleep(); return; }
 
     const r = Math.random();
-    if (r < 0.16) say(pick(LINES.idle), 2200);
+    if (r < 0.16) say(pick(lines().idle), 2200);
     else if (r < 0.34) actYarn();
     else if (r < 0.48) actYawn();
     else if (r < 0.60) actGroom();
@@ -1371,7 +1384,7 @@
     targetX = null;
     S.vx = 0;
     burst(['✨', '💗'], 4);
-    say(pick(LINES.catch), 1400);
+    say(pick(lines().catch), 1400);
     setTimeout(() => flash('happy', 620), 120);
     setTimeout(() => {
       if (S.mode === 'catch') { setMode('idle'); scheduleIdle(rand(3000, 5000)); }
@@ -1892,7 +1905,7 @@
     chaseBtn.setAttribute('aria-pressed', String(S.chase));
     render(true);
 
-    setTimeout(() => say('喵~ 我是李白', 2600), 700);
+    setTimeout(() => say(lines().greet, 2600), 700);
 
     requestAnimationFrame(frame);
     blinkLoop();
