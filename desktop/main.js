@@ -91,8 +91,8 @@ const SHIFTED = {
 };
 
 function keyToChar(code, shift) {
-  if (code === 14) return '\u232B';   // 退格
-  if (code === 28) return '';         // 回车不显示
+  if (code === 14) return '';   // 退格不显示
+  if (code === 28) return '';   // 回车不显示
   const base = KEYMAP[code];
   if (!base) return '';
   if (shift) return SHIFTED[base] || base.toUpperCase();
