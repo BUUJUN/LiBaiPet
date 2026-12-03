@@ -313,12 +313,14 @@
     background:rgba(255,255,255,.94);
     border:1.5px solid rgba(188,199,224,.95);
     box-shadow:0 7px 18px rgba(140,150,180,.16);
-    font-size:13.5px;font-weight:800;letter-spacing:2.5px;font-style:italic;
+    font-size:14px;font-weight:800;letter-spacing:2.5px;font-style:normal;
     color:#7E8AA8;white-space:nowrap;
     opacity:0;pointer-events:none;z-index:6;
     transition:opacity .28s ease, transform .34s cubic-bezier(.22,1.35,.4,1);
   }
   .dream.show{opacity:1;transform:translate(-50%,0) scale(1);}
+  .dream span{font-style:normal;}
+  .dream span:not(:first-child){margin-left:1px;}
   .dream::before,.dream::after{
     content:"";position:absolute;border-radius:50%;
     background:rgba(255,255,255,.94);
@@ -1133,8 +1135,6 @@
 
     if (S.typing) endTyping();
     S.vx = 0;
-    S.sleepAnchor = S.cursor.seen ? { x: S.cursor.x, y: S.cursor.y } : { x: S.x, y: GROUND + 60 };
-    S.sleepGuard = Date.now() + 1200;
     targetX = null;
     say('困了…晚安喵', 2000);
 
@@ -1180,6 +1180,7 @@
 
   function jump() {
     cancelDoze();
+    if (S.mode === 'sleep') return;      // 睡着时按空格也不醒
     if (S.mode === 'air' || S.mode === 'drag') return;
     wake(true);
     S.lastAct = Date.now();
@@ -1550,13 +1551,8 @@
     }
 
     /* 睡觉时：只有离开入睡位置足够远才叫醒，避免刚点完「睡觉」就被自己的手吵醒 */
-    if (S.mode === 'sleep') {
-      /* 睡实了：轻微移动不唤醒，只有大幅甩动（>600px）、点它或拖它才会醒 */
-      if (Date.now() > (S.sleepGuard || 0)) {
-        const a = S.sleepAnchor;
-        if (a && Math.hypot(e.clientX - a.x, e.clientY - a.y) > 600) wake(false);
-      }
-    } else if (S.chase && !S.dragging && (S.mode === 'idle' || S.mode === 'chase')) {
+    /* 睡着时鼠标怎么动都不醒：只有点它 / 拖它 / 右键选「起床」才会醒 */
+    if (S.mode !== 'sleep' && S.chase && !S.dragging && (S.mode === 'idle' || S.mode === 'chase')) {
       const dist = Math.abs(e.clientX - S.x);
       const stand = Math.round(catW * 0.46);
       if (dist > stand + 45 && Date.now() - S.lastAct > 120) {
@@ -1710,12 +1706,22 @@
   }
 
   /* ---------------- 做梦气泡 ---------------- */
-  let dreamText = '';
+  let dreamChars = [];
   let dreamTimer = null;
 
+  function renderDream() {
+    dreamEl.replaceChildren(...dreamChars.map(c => {
+      const sp = document.createElement('span');
+      sp.textContent = c.ch;
+      sp.style.color = c.color;
+      return sp;
+    }));
+  }
+
   function dreamLetter(ch) {
-    dreamText = (dreamText + ch).slice(-9);
-    dreamEl.textContent = dreamText;
+    dreamChars.push({ ch, color: pick(LETTER_COLORS) });
+    if (dreamChars.length > 9) dreamChars.shift();
+    renderDream();
     dreamEl.classList.add('show');
     clearTimeout(dreamTimer);
     dreamTimer = setTimeout(hideDream, 1900);
@@ -1724,7 +1730,7 @@
   function hideDream() {
     clearTimeout(dreamTimer);
     dreamTimer = null;
-    dreamText = '';
+    dreamChars = [];
     dreamEl.textContent = '';
     dreamEl.classList.remove('show');
   }
