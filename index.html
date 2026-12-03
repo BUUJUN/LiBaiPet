@@ -80,7 +80,7 @@
 
   .flipper{transform:scaleX(1);transform-origin:50% 50%;transition:transform .18s ease;}
 
-  #catSvg{
+  .catSvg{
     display:block;width:100%;height:auto;
     transform-origin:50% 100%;
     animation:breathe 3.8s ease-in-out infinite;
@@ -119,17 +119,17 @@
   .mouth-open{opacity:0;transform-box:fill-box;transform-origin:center;}
 
   /* 走路：小碎步弹跳 */
-  #cat.walking #catSvg{animation:hop .42s ease-in-out infinite;}
+  #cat.walking .catSvg{animation:hop .42s ease-in-out infinite;}
   #cat.walking .tail{animation-duration:1s;}
-  #cat.sleeping #catSvg{animation:sleepbreathe 4.6s ease-in-out infinite;}
+  #cat.sleeping .catSvg{animation:sleepbreathe 4.6s ease-in-out infinite;}
   #cat.sleeping .eyes{opacity:0;}
   #cat.sleeping .eyes-closed{opacity:1;}
   #cat.sleeping .tail{animation:wagSlow 5s ease-in-out infinite;}
-  #cat.happy #catSvg{animation:squish .62s cubic-bezier(.36,1.4,.4,1);}
-  #cat.eating #catSvg{animation:nom .3s ease-in-out 5;}
+  #cat.happy .catSvg{animation:squish .62s cubic-bezier(.36,1.4,.4,1);}
+  #cat.eating .catSvg{animation:nom .3s ease-in-out 5;}
   #cat.eating .mouth{opacity:0;}
   #cat.eating .mouth-open{opacity:1;animation:chomp .3s ease-in-out 5;}
-  #cat.airborne #catSvg{animation:float .8s ease-in-out infinite alternate;}
+  #cat.airborne .catSvg{animation:float .8s ease-in-out infinite alternate;}
 
   @keyframes breathe{
     0%,100%{transform:scale(1,1);}
@@ -235,6 +235,50 @@
   @keyframes chomp{
     0%,100%{transform:scale(.4,1);}
     50%{transform:scale(1.15,1.35);}
+  }
+
+  /* ---------- 皮肤切换 ---------- */
+  .skin-capoo{display:none;}
+  #cat[data-skin="capoo"] .skin-lihua{display:none;}
+  #cat[data-skin="capoo"] .skin-capoo{display:block;}
+
+  /* 蓝猫：键盘常驻，打字时张嘴 + 抖条纹 */
+  #cat[data-skin="capoo"] .kbd{opacity:1;transform:none;filter:none;transition:none;}
+  #cat[data-skin="capoo"] .squiggle{opacity:0;transition:opacity .18s ease;}
+  #cat[data-skin="capoo"].typing .squiggle{opacity:1;}
+  #cat[data-skin="capoo"] .mouth-open{transform-box:fill-box;transform-origin:50% 8%;}
+  #cat[data-skin="capoo"].typing .mouth{opacity:0;}
+  #cat[data-skin="capoo"].typing .mouth-open{opacity:1;animation:capooTalk .3s ease-in-out infinite alternate;}
+  @keyframes capooTalk{from{transform:scale(.95,.92);}to{transform:scale(1.03,1.06);}}
+
+  #cat[data-skin="capoo"].typing .paw-l,
+  #cat[data-skin="capoo"].typing .paw-r{transform:translateY(-3px);}
+  #cat[data-skin="capoo"].typing .paw-l.tap{animation:capooTapL .12s ease-out;}
+  #cat[data-skin="capoo"].typing .paw-r.tap{animation:capooTapR .12s ease-out;}
+  @keyframes capooTapL{
+    0%{transform:translateY(-3px);}
+    40%{transform:translateY(-9px);}
+    100%{transform:translateY(-3px);}
+  }
+  @keyframes capooTapR{
+    0%{transform:translateY(-3px);}
+    40%{transform:translateY(-8px);}
+    100%{transform:translateY(-3px);}
+  }
+
+  /* 蓝猫睡觉 = 趴平在键盘上 */
+  #cat[data-skin="capoo"] .capoo-flat{display:none;}
+  #cat[data-skin="capoo"].sleeping .capoo-awake{display:none;}
+  #cat[data-skin="capoo"].sleeping .capoo-flat{
+    display:block;
+    transform-box:fill-box;transform-origin:50% 100%;
+    animation:flatBreathe 4.4s ease-in-out infinite;
+  }
+  #cat[data-skin="capoo"].sleeping .catSvg{animation:none;}
+  #cat[data-skin="capoo"].sleeping .capoo-monitor{display:none;}
+  @keyframes flatBreathe{
+    0%,100%{transform:scaleY(1);}
+    50%{transform:scaleY(1.015);}
   }
 
   /* ---------- 气泡 / 特效 ---------- */
@@ -417,7 +461,7 @@
   html.desktop .hint,
   html.desktop .dock{display:none !important;}
   html.desktop #cat{cursor:grab;}
-  html.desktop #catSvg{filter:drop-shadow(0 7px 11px rgba(38,42,58,.17));}
+  html.desktop .catSvg{filter:drop-shadow(0 7px 11px rgba(38,42,58,.17));}
 
   @media (max-width:560px){
     .hint{font-size:11.5px;padding:7px 12px;top:18px;}
@@ -428,7 +472,7 @@
   }
 
   @media (prefers-reduced-motion: reduce){
-    #catSvg,#cat.walking #catSvg,#cat.sleeping #catSvg{animation:none !important;}
+    .catSvg,#cat.walking .catSvg,#cat.sleeping .catSvg{animation:none !important;}
     .tail,.ear-unit-l,.ear-unit-r{animation:none !important;}
     .zzz span{animation-duration:6s;}
   }
@@ -453,7 +497,7 @@
     <div id="bubble" role="status"></div>
 
     <div class="flipper" id="flipper">
-      <svg id="catSvg" viewBox="0 4 200 196" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <svg id="catSvg" class="catSvg skin-lihua" viewBox="0 4 200 196" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <defs>
           <clipPath id="headClip"><ellipse cx="100" cy="86" rx="54" ry="48"/></clipPath>
           <clipPath id="bodyClip"><path d="M100 108 C74 108 60 134 60 160 C60 178 72 189 90 189 L110 189 C128 189 140 178 140 160 C140 134 126 108 100 108 Z"/></clipPath>
@@ -597,6 +641,114 @@
           <path d="M150 100 L174 102"/>
         </g>
       </svg>
+
+      <svg class="catSvg skin-capoo" viewBox="0 4 200 196" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <!-- 背后的显示器 -->
+        <rect class="capoo-monitor" x="112" y="4" width="80" height="82" rx="13" fill="#4B4F57" stroke="#3C3D42" stroke-width="4"/>
+
+        <!-- 桌面 -->
+        <rect x="1" y="182" width="198" height="13" rx="4" fill="#FFFFFF" stroke="#3C3D42" stroke-width="4"/>
+
+        <!-- ========== 坐姿 ========== -->
+        <g class="capoo-awake">
+          <path class="tail" d="M170 118 q26 6 23 28 q-3 14 -19 12"
+                fill="#5FC5E8" stroke="#3C3D42" stroke-width="4" stroke-linecap="round"/>
+
+          <g class="ear-unit ear-unit-l">
+            <path d="M62 56 L34 4 L96 28 Z" fill="#5FC5E8" stroke="#3C3D42" stroke-width="4" stroke-linejoin="round"/>
+          </g>
+          <g class="ear-unit ear-unit-r">
+            <path d="M138 56 L166 4 L104 28 Z" fill="#5FC5E8" stroke="#3C3D42" stroke-width="4" stroke-linejoin="round"/>
+          </g>
+
+          <path class="body" d="M100 20 C54 20 26 56 26 100 C26 150 42 184 100 184 C158 184 174 150 174 100 C174 56 146 20 100 20 Z"
+                fill="#5FC5E8" stroke="#3C3D42" stroke-width="4"/>
+
+          <g class="gaze">
+            <g class="eyes" fill="#3C3D42">
+              <ellipse cx="76" cy="92" rx="6.6" ry="7.2"/>
+              <ellipse cx="124" cy="92" rx="6.6" ry="7.2"/>
+            </g>
+            <g class="eyes-closed" fill="none" stroke="#3C3D42" stroke-width="4.6" stroke-linecap="round">
+              <path d="M66 94 q10 -10 20 0"/>
+              <path d="M114 94 q10 -10 20 0"/>
+            </g>
+          </g>
+
+          <ellipse cx="56" cy="108" rx="11" ry="6" fill="#FF9DA8" opacity=".5"/>
+          <ellipse cx="144" cy="108" rx="11" ry="6" fill="#FF9DA8" opacity=".5"/>
+
+          <path class="mouth" d="M88 118 q12 10 24 0" fill="none" stroke="#3C3D42" stroke-width="4.2" stroke-linecap="round"/>
+          <path class="mouth-open" d="M72 106 q28 -16 56 0 q-6 44 -28 44 q-22 0 -28 -44 Z"
+                fill="#F2666B" stroke="#3C3D42" stroke-width="4" stroke-linejoin="round" opacity="0"/>
+
+          <g class="squiggle" stroke="#3C3D42" stroke-width="3.6" stroke-linecap="round" fill="none">
+            <path d="M44 38 q-8 -4 -7 -13"/>
+            <path d="M36 45 q-9 -4 -9 -15"/>
+            <path d="M28 53 q-10 -4 -11 -16"/>
+          </g>
+
+          <g class="kbd">
+          <rect x="42" y="172" width="116" height="22" rx="7" fill="#5B616A" stroke="#3C3D42" stroke-width="4"/>
+          <g fill="#9AA1AA">
+            <rect x="48.0" y="177" width="12.3" height="5.6" rx="2"/>
+            <rect x="63.3" y="177" width="12.3" height="5.6" rx="2"/>
+            <rect x="78.6" y="177" width="12.3" height="5.6" rx="2"/>
+            <rect x="93.9" y="177" width="12.3" height="5.6" rx="2"/>
+            <rect x="109.2" y="177" width="12.3" height="5.6" rx="2"/>
+            <rect x="124.5" y="177" width="12.3" height="5.6" rx="2"/>
+            <rect x="139.8" y="177" width="12.3" height="5.6" rx="2"/>
+            <rect x="48.0" y="184.5" width="12.3" height="5.6" rx="2"/>
+            <rect x="63.3" y="184.5" width="12.3" height="5.6" rx="2"/>
+            <rect x="78.6" y="184.5" width="12.3" height="5.6" rx="2"/>
+            <rect x="93.9" y="184.5" width="58.2" height="5.6" rx="2"/>
+            <rect x="155.1" y="184.5" width="12.3" height="5.6" rx="2"/>
+            <rect x="170.4" y="184.5" width="12.3" height="5.6" rx="2"/>
+          </g>
+          </g>
+
+          <ellipse class="paw paw-l" cx="74" cy="170" rx="14" ry="8" fill="#5FC5E8" stroke="#3C3D42" stroke-width="3.6"/>
+          <ellipse class="paw paw-r" cx="126" cy="170" rx="14" ry="8" fill="#5FC5E8" stroke="#3C3D42" stroke-width="3.6"/>
+        </g>
+
+        <!-- ========== 躺平（睡觉） ========== -->
+        <g class="capoo-flat">
+          <rect x="28" y="174" width="144" height="20" rx="7" fill="#5B616A" stroke="#3C3D42" stroke-width="4"/>
+          <g fill="#9AA1AA">
+            <rect x="34" y="178.5" width="12.4" height="5.2" rx="2"/>
+            <rect x="49.4" y="178.5" width="12.4" height="5.2" rx="2"/>
+            <rect x="64.8" y="178.5" width="12.4" height="5.2" rx="2"/>
+            <rect x="80.2" y="178.5" width="12.4" height="5.2" rx="2"/>
+            <rect x="95.6" y="178.5" width="12.4" height="5.2" rx="2"/>
+            <rect x="111" y="178.5" width="12.4" height="5.2" rx="2"/>
+            <rect x="126.4" y="178.5" width="12.4" height="5.2" rx="2"/>
+            <rect x="141.8" y="178.5" width="12.4" height="5.2" rx="2"/>
+            <rect x="34" y="186" width="12.4" height="5.2" rx="2"/>
+            <rect x="49.4" y="186" width="12.4" height="5.2" rx="2"/>
+            <rect x="64.8" y="186" width="12.4" height="5.2" rx="2"/>
+            <rect x="80.2" y="186" width="58" height="5.2" rx="2"/>
+            <rect x="141.8" y="186" width="12.4" height="5.2" rx="2"/>
+          </g>
+
+          <!-- 鼠标 -->
+          <ellipse cx="16" cy="178" rx="11" ry="7.5" fill="#FFFFFF" stroke="#3C3D42" stroke-width="3.2"/>
+          <path d="M16 171.5 v5.5" stroke="#3C3D42" stroke-width="2.8" stroke-linecap="round"/>
+
+          <!-- 摊平的一团 -->
+          <path d="M40 188 C40 146 62 122 100 122 C138 122 160 146 160 188 Z"
+                fill="#5FC5E8" stroke="#3C3D42" stroke-width="4" stroke-linejoin="round"/>
+          <!-- 小耳朵 -->
+          <path d="M60 134 L52 108 L86 124 Z" fill="#5FC5E8" stroke="#3C3D42" stroke-width="3.6" stroke-linejoin="round"/>
+          <path d="M140 134 L148 108 L114 124 Z" fill="#5FC5E8" stroke="#3C3D42" stroke-width="3.6" stroke-linejoin="round"/>
+
+          <!-- >_< -->
+          <g stroke="#3C3D42" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+            <path d="M72 154 l10 6 l-10 6"/>
+            <path d="M128 154 l-10 6 l10 6"/>
+            <path d="M86 180 l6 -6 l6 6 l6 -6 l6 6"/>
+          </g>
+        </g>
+      </svg>
     </div>
   </div>
 </div>
@@ -690,6 +842,28 @@
     }
   }
 
+  const SKINS = ['lihua', 'capoo'];
+
+  function loadSkin() {
+    try {
+      const v = localStorage.getItem('libai-skin');
+      if (v && SKINS.indexOf(v) >= 0) return v;
+    } catch (_) {}
+    return 'lihua';
+  }
+
+  function applySkin(name, persist) {
+    const v = SKINS.indexOf(name) >= 0 ? name : 'lihua';
+    S.skin = v;
+    cat.dataset.skin = v;
+    if (persist) {
+      try { localStorage.setItem('libai-skin', v); } catch (_) {}
+    }
+    if (DESKTOP && window.petAPI && window.petAPI.syncSkin) {
+      window.petAPI.syncSkin(v);
+    }
+  }
+
   /* ---------------- 状态 ---------------- */
   const S = {
     x: 0,
@@ -702,6 +876,7 @@
     typing: false,
     mimic: true,
     scale: 1,
+    skin: 'lihua',
     lastAct: Date.now(),
     cursor: { x: 0, y: 0, at: 0, seen: false }
   };
@@ -1305,6 +1480,7 @@
       else if (name === 'pet') pet();
       else if (name === 'sleep') { if (S.mode === 'sleep') wake(false); else goSleep(); }
       else if (name === 'scale') { applyScale(Number(payload) || 1, true); }
+      else if (name === 'skin') { applySkin(String(payload), true); }
       else if (name === 'come') {
         if (payload) walkTo(payload.x, 260);
         say('我来啦~', 1600);
@@ -1351,6 +1527,7 @@
   function init() {
     measure();
     applyScale(loadScale(), false);   // 先定尺寸，后面 x 的边界才是对的
+    applySkin(loadSkin(), false);
 
     /* 位置记忆（参考 oneko.js 的 localStorage 做法） */
     let saved = null;

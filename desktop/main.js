@@ -17,6 +17,7 @@ let chaseOn = false;
 let onTop = true;
 let mimicOn = true;
 let petScale = 1;
+let petSkin = 'lihua';
 let inputHook = null;
 let lastInputSent = 0;
 
@@ -141,10 +142,14 @@ ipcMain.on('pet:over', (_e, over) => {
 
 ipcMain.on('pet:quit', () => app.quit());
 
-/* 渲染层改完尺寸后回传，保证菜单里的单选状态是准的 */
+/* 渲染层改完尺寸/形象后回传，保证菜单里的单选状态是准的 */
 ipcMain.on('pet:scale-sync', (_e, v) => {
   const n = Number(v);
   if (isFinite(n) && n > 0) petScale = n;
+});
+
+ipcMain.on('pet:skin-sync', (_e, v) => {
+  if (v === 'lihua' || v === 'capoo') petSkin = v;
 });
 
 /* ---------------- 右键菜单 ---------------- */
@@ -156,6 +161,13 @@ ipcMain.on('pet:menu', () => {
     { label: '喂小鱼干', click: () => send('feed') },
     { label: '摸摸头', click: () => send('pet') },
     { label: '睡觉 / 起床', click: () => send('sleep') },
+    {
+      label: '形象',
+      submenu: [
+        { label: '灰狸花（李白）', type: 'radio', checked: petSkin === 'lihua', click: () => send('skin', 'lihua') },
+        { label: '蓝猫（扁平贴纸风）', type: 'radio', checked: petSkin === 'capoo', click: () => send('skin', 'capoo') }
+      ]
+    },
     {
       label: '尺寸',
       submenu: [
@@ -212,6 +224,13 @@ function buildTrayMenu() {
         const b = win.getBounds();
         win.webContents.send('pet:command', 'come', { x: p.x - b.x, y: p.y - b.y });
       }
+    },
+    {
+      label: '形象',
+      submenu: [
+        { label: '灰狸花（李白）', type: 'radio', checked: petSkin === 'lihua', click: () => cmd('skin', 'lihua') },
+        { label: '蓝猫（扁平贴纸风）', type: 'radio', checked: petSkin === 'capoo', click: () => cmd('skin', 'capoo') }
+      ]
     },
     {
       label: '尺寸',
