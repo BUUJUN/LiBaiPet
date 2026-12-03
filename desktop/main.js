@@ -91,12 +91,85 @@ const SHIFTED = {
 };
 
 function keyToChar(code, shift) {
-  if (code === 14) return '';   // 退格不显示
-  if (code === 28) return '';   // 回车不显示
+  if (code === 14) return '\u232B';   // 退格
+  if (code === 28) return '\u21B5';   // 回车
   const base = KEYMAP[code];
   if (!base) return '';
   if (shift) return SHIFTED[base] || base.toUpperCase();
   return base;
+}
+
+/* ---------------- 忽略按键（可在菜单里勾选） ---------------- */
+const IGNORE_GROUPS = [
+  { id: 'enter',     label: '回车 Enter',          codes: [28] },
+  { id: 'backspace', label: '退格 Backspace',      codes: [14] },
+  { id: 'tab',       label: 'Tab',                 codes: [15] },
+  { id: 'esc',       label: 'Esc',                 codes: [1] },
+  { id: 'space',     label: '空格',                codes: [57] },
+  { id: 'arrows',    label: '方向键 ↑↓←→',         codes: [57419, 57416, 57421, 57424] },
+  { id: 'modifiers', label: 'Shift / Ctrl / Alt',  codes: [42, 54, 29, 3613, 56, 3640] },
+  { id: 'capslock',  label: 'CapsLock',            codes: [58] }
+];
+const DEFAULT_IGNORE = ['enter', 'backspace'];
+
+let ignoreIds = DEFAULT_IGNORE.slice();
+let ignoreCodes = new Set();
+
+function configPath() {
+  return path.join(app.getPath('userData'), 'config.json');
+}
+
+function rebuildIgnoreCodes() {
+  ignoreCodes = new Set();
+  IGNORE_GROUPS.forEach(g => {
+    if (ignoreIds.indexOf(g.id) >= 0) g.codes.forEach(c => ignoreCodes.add(c));
+  });
+}
+
+function loadConfig() {
+  try {
+    const j = JSON.parse(fs.readFileSync(configPath(), 'utf8'));
+    if (Array.isArray(j.ignoreKeys)) {
+      ignoreIds = j.ignoreKeys.filter(id => IGNORE_GROUPS.some(g => g.id === id));
+    }
+  } catch (_) {}
+  rebuildIgnoreCodes();
+}
+
+function saveConfig() {
+  try {
+    fs.mkdirSync(path.dirname(configPath()), { recursive: true });
+    fs.writeFileSync(configPath(), JSON.stringify({ ignoreKeys: ignoreIds }, null, 2));
+  } catch (err) {
+    console.error('[pet] 保存设置失败:', err && err.message);
+  }
+}
+
+function setIgnore(id, on) {
+  const i = ignoreIds.indexOf(id);
+  if (on && i < 0) ignoreIds.push(id);
+  if (!on && i >= 0) ignoreIds.splice(i, 1);
+  rebuildIgnoreCodes();
+  saveConfig();
+}
+
+function ignoreMenuItems() {
+  const items = IGNORE_GROUPS.map(g => ({
+    label: g.label,
+    type: 'checkbox',
+    checked: ignoreIds.indexOf(g.id) >= 0,
+    click: item => setIgnore(g.id, item.checked)
+  }));
+  items.push({ type: 'separator' });
+  items.push({
+    label: '恢复默认（回车 / 退格）',
+    click: () => {
+      ignoreIds = DEFAULT_IGNORE.slice();
+      rebuildIgnoreCodes();
+      saveConfig();
+    }
+  });
+  return items;
 }
 
 /* ---------------- 全局输入监听 ---------------- */
@@ -114,6 +187,7 @@ function startInputHook() {
 
     uIOhook.on('keydown', e => {
       if (!mimicOn) return;
+      if (ignoreCodes.has(e.keycode)) return;   // 忽略的键完全跳过
       send('k', keyToChar(e.keycode, e.shiftKey));
     });
     uIOhook.on('mousedown', e => send('m', String(e.button || 1)));
@@ -176,6 +250,7 @@ ipcMain.on('pet:menu', () => {
         { label: '大', type: 'radio', checked: Math.abs(petScale - 1.3) < 0.06, click: () => send('scale', '1.3') }
       ]
     },
+    { label: '忽略按键', submenu: ignoreMenuItems() },
     { type: 'separator' },
     {
       label: '模仿打字 / 点击', type: 'checkbox', checked: mimicOn,
@@ -240,6 +315,7 @@ function buildTrayMenu() {
         { label: '大', type: 'radio', checked: Math.abs(petScale - 1.3) < 0.06, click: () => cmd('scale', '1.3') }
       ]
     },
+    { label: '忽略按键', submenu: ignoreMenuItems() },
     { type: 'separator' },
     {
       label: '跟着鼠标跑', type: 'checkbox', checked: chaseOn,
@@ -289,6 +365,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   createWindow();
   buildTray();
+  loadConfig();
   startInputHook();
 
   /* 兜底：Ctrl+Alt+Q 退出，Ctrl+Alt+H 显示/隐藏 */
