@@ -268,7 +268,7 @@
     transform:translate(calc(var(--pmx, 0px) + var(--prx, 0px)), calc(var(--pmy, 0px) + var(--pry, 0px)));
     transition:transform .3s cubic-bezier(.3,1.15,.4,1);
   }
-  #cat[data-skin="capoo"].typing{--prx:-40px;--pry:-1px;}
+  #cat[data-skin="capoo"].typing{--prx:-50px;--pry:-6px;}
 
   /* 鼠标本体跟着真实鼠标微动 */
   #cat[data-skin="capoo"] .mouse-unit{
@@ -827,69 +827,86 @@
 
           <!-- 键盘 -->
           <g class="kbd">
-            <rect x="26" y="158" width="90" height="26" rx="7" fill="#4E555E" stroke="#2E3A42" stroke-width="4"/>
+            <rect x="16" y="152" width="102" height="34" rx="9" fill="#4E555E" stroke="#2E3A42" stroke-width="4"/>
             <g fill="#9BA3AC">
-            <rect x="36.0" y="163.5" width="10.5" height="5.5" rx="2"/>
-            <rect x="49.5" y="163.5" width="10.5" height="5.5" rx="2"/>
-            <rect x="63.0" y="163.5" width="10.5" height="5.5" rx="2"/>
-            <rect x="76.5" y="163.5" width="10.5" height="5.5" rx="2"/>
-            <rect x="90.0" y="163.5" width="10.5" height="5.5" rx="2"/>
-            <rect x="103.5" y="163.5" width="10.5" height="5.5" rx="2"/>
-            <rect x="36.0" y="171.5" width="10.5" height="5.5" rx="2"/>
-            <rect x="49.5" y="171.5" width="10.5" height="5.5" rx="2"/>
-            <rect x="63.0" y="171.5" width="24.0" height="5.5" rx="2"/>
-            <rect x="90.0" y="171.5" width="10.5" height="5.5" rx="2"/>
-            <rect x="103.5" y="171.5" width="10.5" height="5.5" rx="2"/>
+              <rect x="22.0" y="158.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="37.4" y="158.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="52.8" y="158.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="68.2" y="158.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="83.6" y="158.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="99.0" y="158.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="22.0" y="166.5" width="12.4" height="6.4" rx="2"/>
+              <rect x="37.4" y="166.5" width="12.4" height="6.4" rx="2"/>
+              <rect x="52.8" y="166.5" width="12.4" height="6.4" rx="2"/>
+              <rect x="68.2" y="166.5" width="12.4" height="6.4" rx="2"/>
+              <rect x="83.6" y="166.5" width="12.4" height="6.4" rx="2"/>
+              <rect x="99.0" y="166.5" width="12.4" height="6.4" rx="2"/>
+              <rect x="22.0" y="175.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="37.4" y="175.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="52.8" y="175.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="68.2" y="175.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="83.6" y="175.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="99.0" y="175.0" width="12.4" height="6.4" rx="2"/>
             </g>
           </g>
 
           <!-- 鼠标（会跟着真实鼠标微动） -->
           <g class="mouse-unit">
-            <ellipse cx="140" cy="174" rx="18" ry="12" fill="#FFFFFF" stroke="#2E3A42" stroke-width="3.6"/>
-            <path d="M140 162.5 v7" stroke="#2E3A42" stroke-width="3" stroke-linecap="round"/>
+            <ellipse cx="146" cy="172" rx="18" ry="12" fill="#FFFFFF" stroke="#2E3A42" stroke-width="3.6"/>
+            <path d="M146 160.5 v7" stroke="#2E3A42" stroke-width="3" stroke-linecap="round"/>
           </g>
 
           <!-- 爪子：左爪在键盘上，右爪默认搭在鼠标上 -->
           <g class="paw-slot-l">
-            <ellipse class="paw paw-l" cx="60" cy="162" rx="15" ry="9" fill="#63C9E9" stroke="#2E3A42" stroke-width="3.8"/>
+            <ellipse class="paw paw-l" cx="56" cy="159" rx="17" ry="10" fill="#63C9E9" stroke="#2E3A42" stroke-width="3.8"/>
           </g>
           <g class="paw-slot-r">
-            <ellipse class="paw paw-r" cx="140" cy="164" rx="14" ry="8.5" fill="#63C9E9" stroke="#2E3A42" stroke-width="3.8"/>
+            <ellipse class="paw paw-r" cx="146" cy="164" rx="16" ry="9.5" fill="#63C9E9" stroke="#2E3A42" stroke-width="3.8"/>
           </g>
         </g>
 
         <!-- ========== 躺平（睡觉） ========== -->
         <g class="capoo-flat">
-          <rect x="28" y="174" width="144" height="20" rx="7" fill="#4E555E" stroke="#2E3A42" stroke-width="4"/>
+          <rect x="1" y="176" width="198" height="16" rx="4" fill="#FFFFFF" stroke="#2E3A42" stroke-width="4"/>
+
+          <rect x="16" y="152" width="102" height="34" rx="9" fill="#4E555E" stroke="#2E3A42" stroke-width="4"/>
           <g fill="#9BA3AC">
-            <rect x="34" y="178.5" width="12.4" height="5.2" rx="2"/>
-            <rect x="49.4" y="178.5" width="12.4" height="5.2" rx="2"/>
-            <rect x="64.8" y="178.5" width="12.4" height="5.2" rx="2"/>
-            <rect x="80.2" y="178.5" width="12.4" height="5.2" rx="2"/>
-            <rect x="95.6" y="178.5" width="12.4" height="5.2" rx="2"/>
-            <rect x="111" y="178.5" width="12.4" height="5.2" rx="2"/>
-            <rect x="126.4" y="178.5" width="12.4" height="5.2" rx="2"/>
-            <rect x="141.8" y="178.5" width="12.4" height="5.2" rx="2"/>
-            <rect x="34" y="186" width="58" height="5.2" rx="2"/>
-            <rect x="95.6" y="186" width="58" height="5.2" rx="2"/>
+              <rect x="22.0" y="158.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="37.4" y="158.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="52.8" y="158.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="68.2" y="158.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="83.6" y="158.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="99.0" y="158.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="22.0" y="166.5" width="12.4" height="6.4" rx="2"/>
+              <rect x="37.4" y="166.5" width="12.4" height="6.4" rx="2"/>
+              <rect x="52.8" y="166.5" width="12.4" height="6.4" rx="2"/>
+              <rect x="68.2" y="166.5" width="12.4" height="6.4" rx="2"/>
+              <rect x="83.6" y="166.5" width="12.4" height="6.4" rx="2"/>
+              <rect x="99.0" y="166.5" width="12.4" height="6.4" rx="2"/>
+              <rect x="22.0" y="175.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="37.4" y="175.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="52.8" y="175.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="68.2" y="175.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="83.6" y="175.0" width="12.4" height="6.4" rx="2"/>
+              <rect x="99.0" y="175.0" width="12.4" height="6.4" rx="2"/>
           </g>
 
-          <ellipse cx="16" cy="178" rx="11" ry="7.5" fill="#FFFFFF" stroke="#2E3A42" stroke-width="3.2"/>
-          <path d="M16 171.5 v5.5" stroke="#2E3A42" stroke-width="2.8" stroke-linecap="round"/>
+          <ellipse cx="146" cy="172" rx="18" ry="12" fill="#FFFFFF" stroke="#2E3A42" stroke-width="3.6"/>
+          <path d="M146 160.5 v7" stroke="#2E3A42" stroke-width="3" stroke-linecap="round"/>
 
-          <path d="M40 188 C40 146 62 122 100 122 C138 122 160 146 160 188 Z"
-                fill="#63C9E9" stroke="#2E3A42" stroke-width="4.4" stroke-linejoin="round"/>
+          <path d="M20 184 C20 152 40 134 70 134 C100 134 120 152 120 184 Z"
+                fill="#63C9E9" stroke="#2E3A42" stroke-width="4.6" stroke-linejoin="round"/>
           <g class="ear-unit ear-unit-l">
-            <path d="M60 134 L52 108 L86 124 Z" fill="#63C9E9" stroke="#2E3A42" stroke-width="3.8" stroke-linejoin="round"/>
+            <path d="M32 150 L18 122 L56 140 Z" fill="#63C9E9" stroke="#2E3A42" stroke-width="4" stroke-linejoin="round"/>
           </g>
           <g class="ear-unit ear-unit-r">
-            <path d="M140 134 L148 108 L114 124 Z" fill="#63C9E9" stroke="#2E3A42" stroke-width="3.8" stroke-linejoin="round"/>
+            <path d="M108 150 L122 122 L84 140 Z" fill="#63C9E9" stroke="#2E3A42" stroke-width="4" stroke-linejoin="round"/>
           </g>
 
-          <g stroke="#2E3A42" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" fill="none">
-            <path d="M72 154 l10 6 l-10 6"/>
-            <path d="M128 154 l-10 6 l10 6"/>
-            <path d="M86 180 l6 -6 l6 6 l6 -6 l6 6"/>
+          <g stroke="#2E3A42" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+            <path d="M50 162 l10 7 l-10 7"/>
+            <path d="M90 162 l-10 7 l10 7"/>
+            <path d="M62 180 l6 -6 l6 6 l6 -6 l6 6"/>
           </g>
         </g>
       </svg>
@@ -1738,8 +1755,9 @@
 
     /* 睡着时：不睁眼、不敲键盘，只动耳朵 / 冒梦话字母 */
     if (S.mode === 'sleep' || (sleepTimer && kind === 'm')) {
-      if (kind === 'm') doEarTwitch(data);
-      else if (data) dreamLetter(data);
+      if (kind === 'k') { if (data) dreamLetter(data); }
+      else if (kind === 'm') doEarTwitch(data);
+      /* 'mm'（鼠标移动）在睡眠时直接忽略，否则会把坐标当成梦话 */
       scheduleIdle(30000);
       return;
     }
