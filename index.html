@@ -1399,15 +1399,52 @@
   /* ---------------- 主循环 ---------------- */
   let last = 0;
 
+  let rafId = 0;
+  let lastTick = 0;
+
   function frame(t) {
     /* 先把下一帧排上：任何一帧内抛异常都不会让主循环彻底死掉 */
-    requestAnimationFrame(frame);
+    rafId = requestAnimationFrame(frame);
+    lastTick = Date.now();
     try {
       frameBody(t);
     } catch (err) {
       console.error('[pet] frame error:', err);
     }
   }
+
+  function startLoop() {
+    if (rafId) cancelAnimationFrame(rafId);
+    last = 0;
+    lastTick = Date.now();
+    rafId = requestAnimationFrame(frame);
+  }
+
+  /* 锁屏 / 待机恢复后：清掉可能卡住的拖拽状态，重新测量并重启循环 */
+  function resync() {
+    grab = null;
+    S.dragging = false;
+    cat.classList.remove('grabbed');
+    S.vx = 0;
+    if (S.mode === 'air' || S.mode === 'drag') setMode('idle');
+
+    measure();
+    S.x = clamp(S.x, catW / 2 + 2, W - catW / 2 - 2);
+    S.y = Math.min(S.y, Math.max(0, H - GROUND - 40));
+
+    startLoop();
+    render(true);
+
+    /* 强制把穿透状态归位，下一次鼠标移动会重新判定 */
+    overPet = true;
+    if (DESKTOP && window.petAPI) window.petAPI.setOver(false);
+  }
+
+  /* 心跳：锁屏/待机后 rAF 可能被系统暂停且不再自己恢复，超过 2.5s 没跑就重启 */
+  setInterval(() => {
+    if (document.hidden) return;
+    if (Date.now() - lastTick > 2500) startLoop();
+  }, 1500);
 
   function frameBody(t) {
     if (!last) last = t;
@@ -1567,7 +1604,10 @@
   window.addEventListener('pointerup', endGrab, true);
   window.addEventListener('pointercancel', endGrab, true);
   window.addEventListener('blur', () => { if (grab) endGrab(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && grab) endGrab(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (grab) endGrab(); }
+    else { resync(); }
+  });
 
   /* ---------------- 舞台点击：走过去 ---------------- */
   world.addEventListener('pointerdown', e => {
@@ -1864,6 +1904,7 @@
       if (name === 'feed') feed();
       else if (name === 'pet') pet();
       else if (name === 'sleep') { if (S.mode === 'sleep') wake(false); else goSleep(); }
+      else if (name === 'resync') { resync(); }
       else if (name === 'scale') { applyScale(Number(payload) || 1, true); }
       else if (name === 'skin') { applySkin(String(payload), true); }
       else if (name === 'come') {
@@ -1931,7 +1972,7 @@
 
     setTimeout(() => say(lines().greet, 2600), 700);
 
-    requestAnimationFrame(frame);
+    startLoop();
     blinkLoop();
     scheduleIdle(5200);
 

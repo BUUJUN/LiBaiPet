@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, globalShortcut, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -395,6 +395,20 @@ function toggleVisible() {
 }
 
 /* ---------------- 生命周期 ---------------- */
+/* 锁屏 / 待机恢复：重新置顶、强制回到穿透态，并让渲染层重置状态 */
+function resyncWindow() {
+  if (!win || win.isDestroyed()) return;
+  try {
+    if (onTop) win.setAlwaysOnTop(true, 'floating');
+    if (!win.isVisible()) win.showInactive();
+  } catch (_) {}
+  ignoring = true;
+  try { win.setIgnoreMouseEvents(true, { forward: true }); } catch (_) {}
+  if (win.webContents && !win.webContents.isDestroyed()) {
+    win.webContents.send('pet:command', 'resync');
+  }
+}
+
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   createWindow();
@@ -409,6 +423,11 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+
+  /* 锁屏 / 睡眠唤醒后自愈 */
+  powerMonitor.on('unlock-screen', resyncWindow);
+  powerMonitor.on('resume', resyncWindow);
+  powerMonitor.on('user-did-become-active', resyncWindow);
 });
 
 app.on('will-quit', () => {
