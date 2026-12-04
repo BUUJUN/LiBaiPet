@@ -173,6 +173,32 @@ function ignoreMenuItems() {
 }
 
 /* ---------------- 全局输入监听 ---------------- */
+let moveHooked = false;
+let lastMx = null, lastMy = null, lastMoveAt = 0;
+
+function onGlobalMouseMove(e) {
+  if (!mimicOn || petSkin !== 'capoo') return;
+  if (!win || win.isDestroyed()) return;
+  if (lastMx === null) { lastMx = e.x; lastMy = e.y; return; }
+  const now = Date.now();
+  if (now - lastMoveAt < 70) return;
+  lastMoveAt = now;
+  const dx = e.x - lastMx, dy = e.y - lastMy;
+  lastMx = e.x; lastMy = e.y;
+  if (Math.abs(dx) + Math.abs(dy) < 2) return;
+  win.webContents.send('pet:input', 'mm', dx + ',' + dy);
+}
+
+/* 切到非 Capoo 皮肤时摘掉监听，切回来再挂上 */
+function syncMouseTracking() {
+  if (!inputHook) return;
+  const want = petSkin === 'capoo';
+  if (want === moveHooked) return;
+  moveHooked = want;
+  if (want) inputHook.on('mousemove', onGlobalMouseMove);
+  else inputHook.off('mousemove', onGlobalMouseMove);
+}
+
 function startInputHook() {
   try {
     const { uIOhook } = require('uiohook-napi');
@@ -192,19 +218,10 @@ function startInputHook() {
     });
     uIOhook.on('mousedown', e => send('m', String(e.button || 1)));
 
-    /* 鼠标移动：单独 70ms 节流，喂给 Capoo 的鼠标微动 */
-    let lastMx = null, lastMy = null, lastMoveAt = 0;
-    uIOhook.on('mousemove', e => {
-      if (!mimicOn || !win || win.isDestroyed()) return;
-      if (lastMx === null) { lastMx = e.x; lastMy = e.y; return; }
-      const now = Date.now();
-      if (now - lastMoveAt < 70) return;
-      lastMoveAt = now;
-      const dx = e.x - lastMx, dy = e.y - lastMy;
-      lastMx = e.x; lastMy = e.y;
-      if (Math.abs(dx) + Math.abs(dy) < 2) return;
-      win.webContents.send('pet:input', 'mm', dx + ',' + dy);
-    });
+    /* 鼠标移动：只有 Capoo 皮肤需要，按需挂载，减少低层钩子的回调压力 */
+    uIOhook.on('mousemove', onGlobalMouseMove);
+    moveHooked = true;
+    syncMouseTracking();
 
     uIOhook.start();
     inputHook = uIOhook;
@@ -237,7 +254,10 @@ ipcMain.on('pet:scale-sync', (_e, v) => {
 });
 
 ipcMain.on('pet:skin-sync', (_e, v) => {
-  if (v === 'lihua' || v === 'capoo') petSkin = v;
+  if (v === 'lihua' || v === 'capoo') {
+    petSkin = v;
+    syncMouseTracking();
+  }
 });
 
 /* ---------------- 右键菜单 ---------------- */

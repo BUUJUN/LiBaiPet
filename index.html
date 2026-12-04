@@ -1069,6 +1069,7 @@
 
   /* ---------------- 渲染 ---------------- */
   let lastRendered = { x: null, y: null };
+  let lastLift = -1, lastShadowX = null;
 
   function render(force) {
     const px = +(S.x - catW / 2).toFixed(2);
@@ -1079,9 +1080,13 @@
       lastRendered.y = py;
     }
     const lift = Math.min(S.y / 460, 0.5);
-    shadowEl.style.transform =
-      `translate3d(${(S.x - catW * 0.28).toFixed(2)}px, 0, 0) scale(${(1 - lift).toFixed(3)})`;
-    shadowEl.style.opacity = (0.85 - lift * 0.95).toFixed(2);
+    const sx = +(S.x - catW * 0.28).toFixed(2);
+    if (force || sx !== lastShadowX || Math.abs(lift - lastLift) > 0.004) {
+      lastShadowX = sx;
+      lastLift = lift;
+      shadowEl.style.transform = `translate3d(${sx}px, 0, 0) scale(${(1 - lift).toFixed(3)})`;
+      shadowEl.style.opacity = (0.85 - lift * 0.95).toFixed(2);
+    }
   }
 
   function setFacing(dir) {
@@ -1395,6 +1400,16 @@
   let last = 0;
 
   function frame(t) {
+    /* 先把下一帧排上：任何一帧内抛异常都不会让主循环彻底死掉 */
+    requestAnimationFrame(frame);
+    try {
+      frameBody(t);
+    } catch (err) {
+      console.error('[pet] frame error:', err);
+    }
+  }
+
+  function frameBody(t) {
     if (!last) last = t;
     const dt = Math.min(0.048, (t - last) / 1000);
     last = t;
@@ -1461,7 +1476,6 @@
       render();
     }
 
-    requestAnimationFrame(frame);
   }
 
   /* ---------------- 指针：拖拽 / 点击 ---------------- */
@@ -1492,6 +1506,7 @@
     const dx = e.clientX - grab.sx;
     const dy = e.clientY - grab.sy;
 
+    grab.lt = performance.now();
     if (!grab.moved && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) {
       grab.moved = true;
       wake(true);
@@ -1547,6 +1562,13 @@
   cat.addEventListener('pointercancel', endGrab);
   cat.addEventListener('lostpointercapture', endGrab);
 
+  /* 兜底：指针在窗口外抬起、窗口失去焦点、或页面被隐藏时，强制收尾
+     否则 grab 卡住会让穿透判定失效，整只猫变得点不到、拖不动 */
+  window.addEventListener('pointerup', endGrab, true);
+  window.addEventListener('pointercancel', endGrab, true);
+  window.addEventListener('blur', () => { if (grab) endGrab(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && grab) endGrab(); });
+
   /* ---------------- 舞台点击：走过去 ---------------- */
   world.addEventListener('pointerdown', e => {
     if (e.target.closest('#cat')) return;
@@ -1566,11 +1588,13 @@
 
   function updateHover(e) {
     if (!DESKTOP || grab) return;
-    const r = cat.getBoundingClientRect();
+    /* 用已知的 x/y/尺寸直接算，不再每帧 getBoundingClientRect（会强制重排） */
+    const left = S.x - catW / 2;
+    const top = H - GROUND - catH - S.y;
     const pad = 10;
     const over =
-      e.clientX >= r.left - pad && e.clientX <= r.right + pad &&
-      e.clientY >= r.top - pad && e.clientY <= r.bottom + pad;
+      e.clientX >= left - pad && e.clientX <= left + catW + pad &&
+      e.clientY >= top - pad && e.clientY <= top + catH + pad;
     if (over !== overPet) {
       overPet = over;
       window.petAPI.setOver(over);

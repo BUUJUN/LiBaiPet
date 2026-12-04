@@ -10,10 +10,12 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-用法: ./build.sh [输出目录]
+用法: ./build.sh [--slim] [输出目录]
 
   输出目录     可选。默认 <本脚本目录>/dist/LiBaiPet
                相对路径按“当前工作目录”解析，支持 /d/xxx 与 D:/xxx 两种写法
+  --slim       精简包：只保留 zh-CN / en-US 语言包，去掉 D3D12 / Vulkan 着色器组件
+               体积约从 359MB 降到 280MB（纯 2D 界面用不到这些）
   -h, --help   显示本帮助
 
 示例:
@@ -22,6 +24,9 @@ usage() {
   ./build.sh "D:/portable/LiBaiPet"
 EOF
 }
+
+SLIM=0
+if [ "${1:-}" = "--slim" ]; then SLIM=1; shift; fi
 
 OUT_ARG=""
 case "${1:-}" in
@@ -93,6 +98,13 @@ echo "→ 拷贝原生依赖（全局键鼠监听）"
 mkdir -p "$OUT/app/node_modules"
 cp -r "$SCRIPT_DIR/desktop/node_modules/uiohook-napi" "$OUT/app/node_modules/"
 cp -r "$SCRIPT_DIR/desktop/node_modules/node-gyp-build" "$OUT/app/node_modules/"
+
+if [ "$SLIM" = "1" ]; then
+  echo "→ 精简：只保留 zh-CN / en-US 语言包"
+  find "$OUT/locales" -maxdepth 1 -type f ! -name 'zh-CN.pak' ! -name 'en-US.pak' -delete
+  echo "→ 精简：移除 D3D12 / Vulkan 着色器组件"
+  rm -f "$OUT/dxcompiler.dll" "$OUT/vk_swiftshader.dll" "$OUT/vk_swiftshader_icd.json" "$OUT/vulkan-1.dll"
+fi
 
 echo "→ 拷贝使用说明与启动器"
 cp "$SCRIPT_DIR/使用说明.txt" "$OUT/"
