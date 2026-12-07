@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('petAPI', {
   desktop: true,
   setOver: v => ipcRenderer.send('pet:over', !!v),
+  rect: r => ipcRenderer.send('pet:rect', r),
+  drag: v => ipcRenderer.send('pet:drag', !!v),
   menu: () => ipcRenderer.send('pet:menu'),
   quit: () => ipcRenderer.send('pet:quit'),
   onChase: cb => ipcRenderer.on('pet:chase-changed', (_e, v) => cb(!!v)),

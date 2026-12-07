@@ -1016,6 +1016,7 @@
     S.scale = Math.min(1.6, Math.max(0.6, sc));
     root.style.setProperty('--catw', (baseCatWidth() * S.scale).toFixed(1) + 'px');
     measure();
+    pushRect(true);
     S.x = clamp(S.x, catW / 2 + 4, W - catW / 2 - 4);
     render(true);
     if (persist) {
@@ -1071,6 +1072,20 @@
   let lastRendered = { x: null, y: null };
   let lastLift = -1, lastShadowX = null;
 
+  /* 把猫在窗口内的矩形上报给主进程，供命中看门狗使用 */
+  let lastRect = { l: -1, t: -1, at: 0 };
+
+  function pushRect(force) {
+    if (!DESKTOP || !window.petAPI || !window.petAPI.rect) return;
+    const l = Math.round(S.x - catW / 2);
+    const t = Math.round(H - GROUND - catH - S.y);
+    const now = performance.now();
+    if (!force && l === lastRect.l && t === lastRect.t) return;
+    if (!force && now - lastRect.at < 120) return;
+    lastRect = { l, t, at: now };
+    window.petAPI.rect({ l, t, w: Math.round(catW), h: Math.round(catH) });
+  }
+
   function render(force) {
     const px = +(S.x - catW / 2).toFixed(2);
     const py = +(-S.y).toFixed(2);
@@ -1087,6 +1102,7 @@
       shadowEl.style.transform = `translate3d(${sx}px, 0, 0) scale(${(1 - lift).toFixed(3)})`;
       shadowEl.style.opacity = (0.85 - lift * 0.95).toFixed(2);
     }
+    pushRect(!!force);
   }
 
   function setFacing(dir) {
@@ -1550,6 +1566,7 @@
       targetX = null;
       setMode('drag');
       S.dragging = true;
+      if (window.petAPI && window.petAPI.drag) window.petAPI.drag(true);
       clearTimeout(idleTimer);
     }
 
@@ -1572,6 +1589,8 @@
     const info = grab;
     grab = null;
     cat.classList.remove('grabbed');
+
+    if (window.petAPI && window.petAPI.drag) window.petAPI.drag(false);
 
     if (!wasDrag) {
       S.dragging = false;

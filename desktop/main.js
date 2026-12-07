@@ -208,7 +208,7 @@ function startInputHook() {
       const now = Date.now();
       if (now - lastInputSent < 16) return;
       lastInputSent = now;
-      if (win && !win.isDestroyed()) win.webContents.send('pet:input', kind, data || '');
+      safeSend('pet:input', kind, data || '');
     };
 
     uIOhook.on('keydown', e => {
@@ -244,6 +244,38 @@ ipcMain.on('pet:over', (_e, over) => {
   ignoring = want;
   win.setIgnoreMouseEvents(want, { forward: true });
 });
+
+/* 渲染层上报猫的实际矩形（窗口内坐标），主进程据此自己判命中 */
+let catRect = { l: 0, t: 0, w: 0, h: 0 };
+let dragging = false;
+
+ipcMain.on('pet:rect', (_e, r) => {
+  if (r && r.w > 0 && r.h > 0) catRect = r;
+});
+
+ipcMain.on('pet:drag', (_e, v) => { dragging = !!v; });
+
+/* 命中看门狗：不依赖页面事件。
+   锁屏/唤醒后页面可能收不到 pointermove，穿透状态就会卡死在这里自愈。 */
+function startHitWatchdog() {
+  setInterval(() => {
+    if (!win || win.isDestroyed() || dragging) return;
+    if (!catRect.w) return;
+    const b = win.getBounds();
+    const p = screen.getCursorScreenPoint();
+    const pad = 10;
+    const over =
+      p.x >= b.x + catRect.l - pad && p.x <= b.x + catRect.l + catRect.w + pad &&
+      p.y >= b.y + catRect.t - pad && p.y <= b.y + catRect.t + catRect.h + pad;
+    if (over && ignoring) {
+      ignoring = false;
+      win.setIgnoreMouseEvents(false);
+    } else if (!over && !ignoring) {
+      ignoring = true;
+      win.setIgnoreMouseEvents(true, { forward: true });
+    }
+  }, 180);
+}
 
 ipcMain.on('pet:quit', () => app.quit());
 
@@ -396,17 +428,33 @@ function toggleVisible() {
 
 /* ---------------- 生命周期 ---------------- */
 /* 锁屏 / 待机恢复：重新置顶、强制回到穿透态，并让渲染层重置状态 */
+function safeSend(channel, ...args) {
+  if (!win || win.isDestroyed()) return;
+  const wc = win.webContents;
+  if (!wc || wc.isDestroyed()) return;
+  try { wc.send(channel, ...args); } catch (_) {}
+}
+
 function resyncWindow() {
   if (!win || win.isDestroyed()) return;
   try {
     if (onTop) win.setAlwaysOnTop(true, 'floating');
-    if (!win.isVisible()) win.showInactive();
   } catch (_) {}
-  ignoring = true;
-  try { win.setIgnoreMouseEvents(true, { forward: true }); } catch (_) {}
-  if (win.webContents && !win.webContents.isDestroyed()) {
-    win.webContents.send('pet:command', 'resync');
-  }
+
+  /* 隐藏再显示一次：强制 Windows 重新注册分层窗口与命中测试，
+     这是锁屏后透明穿透窗口失灵最有效的一招 */
+  try {
+    ignoring = true;
+    win.setIgnoreMouseEvents(true, { forward: true });
+    win.hide();
+    setTimeout(() => {
+      if (!win || win.isDestroyed()) return;
+      win.showInactive();
+      win.setIgnoreMouseEvents(true, { forward: true });
+    }, 80);
+  } catch (_) {}
+
+  safeSend('pet:command', 'resync');
 }
 
 app.whenReady().then(() => {
@@ -415,6 +463,7 @@ app.whenReady().then(() => {
   buildTray();
   loadConfig();
   startInputHook();
+  startHitWatchdog();
 
   /* 兜底：Ctrl+Alt+Q 退出，Ctrl+Alt+H 显示/隐藏 */
   globalShortcut.register('CommandOrControl+Alt+Q', () => app.quit());
