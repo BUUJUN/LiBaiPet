@@ -1,5 +1,20 @@
 # 李白桌面猫 · Rust 版
 
+> ## ⚠️ 当前状态：未跑通（2026-12-08）
+>
+> 窗口能创建（透明、置顶、铺满工作区），但 **WebView2 初始化会死锁**，
+> 页面始终不加载，所以看不到猫。已用最小页面 `<h1>hi</h1>` 复现，排除 HTML 原因。
+>
+> 卡点是 `WebViewBuilder::build()` 内部调用
+> `CreateCoreWebView2EnvironmentWithOptions` 后一直等待回调；
+> 已尝试：事件循环外创建 / `StartCause::Init` 内创建 / 显式 `CoInitializeEx` /
+> 替换 HTML —— 均无改善。
+>
+> 最可能的原因是 **Windows GNU 工具链 + webview2-com-sys 0.28** 的组合，
+> 需要在 **MSVC 工具链**下复验（Tauri/wry 官方只支持 MSVC）。
+>
+> 结论：这个版本目前**不能替代 Electron 版使用**，仅作技术验证留档。
+
 用 Rust + WebView2 重写的桌面宠物外壳，**渲染层完全复用 `../index.html`**（编译期 `include_str!` 嵌入，单文件运行时）。
 
 ## 现状

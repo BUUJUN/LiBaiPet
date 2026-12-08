@@ -6,15 +6,16 @@ use std::time::{Duration, Instant};
 use muda::{CheckMenuItem, ContextMenu, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use tao::dpi::{PhysicalPosition, PhysicalSize};
-use tao::event::{Event, WindowEvent};
-use tao::event_loop::{ControlFlow, EventLoopBuilder};
+use tao::event::{Event, StartCause, WindowEvent};
+use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy};
 use tao::window::{Window, WindowBuilder};
 use tray_icon::{TrayIcon, TrayIconBuilder, TrayIconEvent};
 use wry::{WebView, WebViewBuilder};
 
 use windows::Win32::Foundation::{POINT, RECT};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, SystemParametersInfoW, SPI_GETWORKAREA, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    GetCursorPos, GetSystemMetrics, SystemParametersInfoW, SM_CXSCREEN, SM_CYSCREEN,
+    SPI_GETWORKAREA, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
 };
 
 const HTML: &str = include_str!("../../index.html");
@@ -30,21 +31,35 @@ enum UserEvent {
     Input(String, String),
     Menu(String),
     Tray,
-    HitCheck,
+    Hit,
     Quit,
 }
 
+/* ---------------- 系统信息 ---------------- */
+
 fn work_area() -> (i32, i32, i32, i32) {
     let mut r = RECT::default();
-    unsafe {
-        let _ = SystemParametersInfoW(
+    let ok = unsafe {
+        SystemParametersInfoW(
             SPI_GETWORKAREA,
             0,
             Some(&mut r as *mut _ as *mut _),
             SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
-        );
+        )
+        .is_ok()
+    };
+    let (w, h) = (r.right - r.left, r.bottom - r.top);
+    if ok && w > 100 && h > 100 {
+        return (r.left, r.top, w, h);
     }
-    (r.left, r.top, r.right - r.left, r.bottom - r.top)
+    let (sw, sh) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+    (0, 0, sw.max(800), sh.max(600))
+}
+
+fn cursor_pos() -> (i32, i32) {
+    let mut p = POINT::default();
+    unsafe { let _ = GetCursorPos(&mut p); }
+    (p.x, p.y)
 }
 
 fn hwnd_of(window: &Window) -> isize {
@@ -54,19 +69,14 @@ fn hwnd_of(window: &Window) -> isize {
     }
 }
 
-fn cursor_pos() -> (i32, i32) {
-    let mut p = POINT::default();
-    unsafe { let _ = GetCursorPos(&mut p); }
-    (p.x, p.y)
-}
+/* ---------------- 图标 / 菜单 ---------------- */
 
 fn load_icon() -> Option<tray_icon::Icon> {
     let dec = png::Decoder::new(std::io::Cursor::new(ICON_PNG));
     let mut reader = dec.read_info().ok()?;
     let mut buf = vec![0u8; reader.output_buffer_size()];
     let info = reader.next_frame(&mut buf).ok()?;
-    let w = info.width;
-    let h = info.height;
+    let (w, h) = (info.width, info.height);
     let mut rgba = Vec::with_capacity((w * h * 4) as usize);
     match info.color_type {
         png::ColorType::Rgba => rgba.extend_from_slice(&buf[..(w * h * 4) as usize]),
@@ -116,9 +126,7 @@ fn build_tray_menu() -> Menu {
     menu
 }
 
-fn autostart_path() -> Option<std::path::PathBuf> {
-    std::env::current_exe().ok()
-}
+/* ---------------- 开机自启 ---------------- */
 
 fn is_autostart() -> bool {
     std::process::Command::new("reg")
@@ -129,27 +137,82 @@ fn is_autostart() -> bool {
 }
 
 fn set_autostart(on: bool) {
-    if let Some(p) = autostart_path() {
-        if on {
-            let _ = std::process::Command::new("reg")
-                .args([
-                    "add",
-                    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-                    "/v", "LiBaiPet", "/t", "REG_SZ",
-                    "/d", &format!("\"{}\"", p.display()),
-                    "/f",
-                ])
-                .output();
-        } else {
-            let _ = std::process::Command::new("reg")
-                .args([
-                    "delete",
-                    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-                    "/v", "LiBaiPet", "/f",
-                ])
-                .output();
-        }
+    let Ok(p) = std::env::current_exe() else { return };
+    if on {
+        let _ = std::process::Command::new("reg")
+            .args([
+                "add", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                "/v", "LiBaiPet", "/t", "REG_SZ",
+                "/d", &format!("\"{}\"", p.display()), "/f",
+            ])
+            .output();
+    } else {
+        let _ = std::process::Command::new("reg")
+            .args([
+                "delete", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                "/v", "LiBaiPet", "/f",
+            ])
+            .output();
     }
+}
+
+/* ---------------- 输入钩子线程 ---------------- */
+
+fn spawn_input_hook(proxy: EventLoopProxy<UserEvent>) {
+    std::thread::spawn(move || {
+        let _ = rdev::listen(move |ev| {
+            use rdev::{EventType, Key};
+            match ev.event_type {
+                EventType::KeyPress(Key::ControlLeft) | EventType::KeyPress(Key::ControlRight) => {
+                    CTRL_DOWN.store(true, Ordering::Relaxed)
+                }
+                EventType::KeyRelease(Key::ControlLeft) | EventType::KeyRelease(Key::ControlRight) => {
+                    CTRL_DOWN.store(false, Ordering::Relaxed)
+                }
+                EventType::KeyPress(Key::Alt) | EventType::KeyPress(Key::AltGr) => {
+                    ALT_DOWN.store(true, Ordering::Relaxed)
+                }
+                EventType::KeyRelease(Key::Alt) | EventType::KeyRelease(Key::AltGr) => {
+                    ALT_DOWN.store(false, Ordering::Relaxed)
+                }
+                EventType::KeyPress(Key::KeyQ)
+                    if CTRL_DOWN.load(Ordering::Relaxed) && ALT_DOWN.load(Ordering::Relaxed) =>
+                {
+                    let _ = proxy.send_event(UserEvent::Quit);
+                }
+                EventType::KeyPress(k) => {
+                    if let Some(ch) = key_to_char(k) {
+                        let _ = proxy.send_event(UserEvent::Input("k".into(), ch));
+                    }
+                }
+                EventType::ButtonPress(b) => {
+                    let id = match b {
+                        rdev::Button::Left => "1",
+                        rdev::Button::Right => "2",
+                        _ => "3",
+                    };
+                    let _ = proxy.send_event(UserEvent::Input("m".into(), id.into()));
+                }
+                _ => {}
+            }
+        });
+    });
+}
+
+fn key_to_char(k: rdev::Key) -> Option<String> {
+    use rdev::Key::*;
+    let s = match k {
+        KeyA => "a", KeyB => "b", KeyC => "c", KeyD => "d", KeyE => "e",
+        KeyF => "f", KeyG => "g", KeyH => "h", KeyI => "i", KeyJ => "j",
+        KeyK => "k", KeyL => "l", KeyM => "m", KeyN => "n", KeyO => "o",
+        KeyP => "p", KeyQ => "q", KeyR => "r", KeyS => "s", KeyT => "t",
+        KeyU => "u", KeyV => "v", KeyW => "w", KeyX => "x", KeyY => "y", KeyZ => "z",
+        Num0 => "0", Num1 => "1", Num2 => "2", Num3 => "3", Num4 => "4",
+        Num5 => "5", Num6 => "6", Num7 => "7", Num8 => "8", Num9 => "9",
+        Space => " ",
+        _ => return None,
+    };
+    Some(s.to_string())
 }
 
 fn cmd_js(name: &str, payload: &str) -> String {
@@ -158,6 +221,8 @@ fn cmd_js(name: &str, payload: &str) -> String {
         serde_json::json!({ "name": name, "payload": payload })
     )
 }
+
+/* ---------------- 主流程 ---------------- */
 
 fn main() -> wry::Result<()> {
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
@@ -178,105 +243,81 @@ fn main() -> wry::Result<()> {
 
     let _ = window.set_ignore_cursor_events(true);
 
-    /* WebView2 的缓存放到 LOCALAPPDATA，避免污染安装目录、也避免 Program Files 无写权限 */
-    let data_dir = std::env::var("LOCALAPPDATA")
-        .map(|p| std::path::PathBuf::from(p).join("LiBaiPet").join("EBWebView"))
-        .unwrap_or_else(|_| std::path::PathBuf::from("EBWebView"));
-    let _ = std::fs::create_dir_all(&data_dir);
+    let mut booted = false;
+    let mut webview: Option<WebView> = None;
+    let mut menu_opt: Option<Menu> = None;
+    let mut tray_opt: Option<TrayIcon> = None;
 
-    /* WebContext 需要活到 webview 结束，用 Box::leak 拿一个 'static 引用 */
-    let web_context: &'static mut wry::WebContext =
-        Box::leak(Box::new(wry::WebContext::new(Some(data_dir))));
-
-    let ipc_proxy = proxy.clone();
-    let webview: WebView = WebViewBuilder::with_web_context(web_context)
-        .with_html(HTML)
-        .with_initialization_script(SHIM)
-        .with_ipc_handler(move |req| {
-            let _ = ipc_proxy.send_event(UserEvent::Ipc(req.body().to_string()));
-        })
-        .build(&window)?;
-
-    /* ---------- 右键菜单 ---------- */
-    let menu = build_context_menu();
-    let menu_proxy = proxy.clone();
-    MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
-        let _ = menu_proxy.send_event(UserEvent::Menu(e.id().0.clone()));
-    }));
-
-    /* ---------- 托盘 ---------- */
-    let tray_menu = build_tray_menu();
-    let tray_proxy = proxy.clone();
-    TrayIconEvent::set_event_handler(Some(move |_e| {
-        let _ = tray_proxy.send_event(UserEvent::Tray);
-    }));
-    let tray: Option<TrayIcon> = load_icon().and_then(|icon| {
-        TrayIconBuilder::new()
-            .with_menu(Box::new(tray_menu))
-            .with_tooltip("李白 · 桌面猫")
-            .with_icon(icon)
-            .build()
-            .ok()
-    });
-
-    /* ---------- 全局键鼠钩子 ---------- */
-    let hook_proxy = proxy.clone();
-    std::thread::spawn(move || {
-        let _ = rdev::listen(move |ev| {
-            use rdev::{EventType, Key};
-            match ev.event_type {
-                EventType::KeyPress(Key::ControlLeft) | EventType::KeyPress(Key::ControlRight) => {
-                    CTRL_DOWN.store(true, Ordering::Relaxed);
-                }
-                EventType::KeyRelease(Key::ControlLeft) | EventType::KeyRelease(Key::ControlRight) => {
-                    CTRL_DOWN.store(false, Ordering::Relaxed);
-                }
-                EventType::KeyPress(Key::Alt) | EventType::KeyPress(Key::AltGr) => {
-                    ALT_DOWN.store(true, Ordering::Relaxed);
-                }
-                EventType::KeyRelease(Key::Alt) | EventType::KeyRelease(Key::AltGr) => {
-                    ALT_DOWN.store(false, Ordering::Relaxed);
-                }
-                EventType::KeyPress(Key::KeyQ)
-                    if CTRL_DOWN.load(Ordering::Relaxed) && ALT_DOWN.load(Ordering::Relaxed) =>
-                {
-                    let _ = hook_proxy.send_event(UserEvent::Quit);
-                }
-                EventType::KeyPress(k) => {
-                    if let Some(ch) = key_to_char(k) {
-                        let _ = hook_proxy.send_event(UserEvent::Input("k".into(), ch));
-                    }
-                }
-                EventType::ButtonPress(b) => {
-                    let id = match b {
-                        rdev::Button::Left => "1",
-                        rdev::Button::Right => "2",
-                        _ => "3",
-                    };
-                    let _ = hook_proxy.send_event(UserEvent::Input("m".into(), id.into()));
-                }
-                _ => {}
-            }
-        });
-    });
-
-    /* ---------- 命中看门狗：不依赖页面事件 ---------- */
-    let hit_proxy = proxy.clone();
-    std::thread::spawn(move || loop {
-        std::thread::sleep(Duration::from_millis(200));
-        if hit_proxy.send_event(UserEvent::HitCheck).is_err() {
-            break;
-        }
-    });
-
-    // 猫在窗口内的矩形（页面上报）
     let mut cat_rect = (0i32, 0i32, 0i32, 0i32);
     let mut dragging = false;
     let mut ignoring = true;
-    let mut last_topmost = Instant::now();
+    let mut last_top = Instant::now();
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
+
+        /* WebView2 必须在事件循环启动之后创建 */
+        if matches!(event, Event::NewEvents(StartCause::Init)) && !booted {
+            booted = true;
+
+            let dir = std::env::var("LOCALAPPDATA")
+                .map(|p| std::path::PathBuf::from(p).join("LiBaiPet").join("EBWebView"))
+                .unwrap_or_else(|_| std::path::PathBuf::from("EBWebView"));
+            let _ = std::fs::create_dir_all(&dir);
+            let ctx: &'static mut wry::WebContext =
+                Box::leak(Box::new(wry::WebContext::new(Some(dir))));
+
+            unsafe {
+                use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+                let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            }
+            #[cfg(debug_assertions)]
+            eprintln!("DBG before webview build");
+            let ipc = proxy.clone();
+            webview = WebViewBuilder::with_web_context(ctx)
+                .with_transparent(true)
+                .with_html(HTML)
+                .with_initialization_script(SHIM)
+                .with_ipc_handler(move |req| {
+                    let _ = ipc.send_event(UserEvent::Ipc(req.body().to_string()));
+                })
+                .build(&window)
+                .ok();
+            #[cfg(debug_assertions)]
+            eprintln!("DBG after webview build: {}", webview.is_some());
+
+            let m = build_context_menu();
+            let mp = proxy.clone();
+            MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
+                let _ = mp.send_event(UserEvent::Menu(e.id().0.clone()));
+            }));
+            menu_opt = Some(m);
+
+            let tm = build_tray_menu();
+            let tp = proxy.clone();
+            TrayIconEvent::set_event_handler(Some(move |_| {
+                let _ = tp.send_event(UserEvent::Tray);
+            }));
+            tray_opt = load_icon().and_then(|icon| {
+                TrayIconBuilder::new()
+                    .with_menu(Box::new(tm))
+                    .with_tooltip("李白 · 桌面猫")
+                    .with_icon(icon)
+                    .build()
+                    .ok()
+            });
+
+            spawn_input_hook(proxy.clone());
+
+            let hp = proxy.clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(Duration::from_millis(200));
+                if hp.send_event(UserEvent::Hit).is_err() {
+                    break;
+                }
+            });
+        }
+
         match event {
             Event::UserEvent(UserEvent::Ipc(msg)) => {
                 if let Ok(v) = serde_json::from_str::<serde_json::Value>(&msg) {
@@ -297,13 +338,15 @@ fn main() -> wry::Result<()> {
                             let (cx, cy) = cursor_pos();
                             let hwnd = hwnd_of(&window);
                             if hwnd != 0 {
-                                unsafe {
-                                    menu.show_context_menu_for_hwnd(
-                                        hwnd,
-                                        Some(muda::dpi::Position::Physical(
-                                            muda::dpi::PhysicalPosition::new(cx, cy),
-                                        )),
-                                    );
+                                if let Some(m) = menu_opt.as_ref() {
+                                    unsafe {
+                                        m.show_context_menu_for_hwnd(
+                                            hwnd,
+                                            Some(muda::dpi::Position::Physical(
+                                                muda::dpi::PhysicalPosition::new(cx, cy),
+                                            )),
+                                        );
+                                    }
                                 }
                             }
                         }
@@ -312,38 +355,51 @@ fn main() -> wry::Result<()> {
                     }
                 }
             }
-            Event::UserEvent(UserEvent::Menu(id)) => match id.as_str() {
-                "feed" => { let _ = webview.evaluate_script(&cmd_js("feed", "")); }
-                "pet" => { let _ = webview.evaluate_script(&cmd_js("pet", "")); }
-                "sleep" => { let _ = webview.evaluate_script(&cmd_js("sleep", "")); }
-                "skin_lihua" => { let _ = webview.evaluate_script(&cmd_js("skin", "lihua")); }
-                "skin_capoo" => { let _ = webview.evaluate_script(&cmd_js("skin", "capoo")); }
-                "scale_s" => { let _ = webview.evaluate_script(&cmd_js("scale", "0.8")); }
-                "scale_m" => { let _ = webview.evaluate_script(&cmd_js("scale", "1")); }
-                "scale_l" => { let _ = webview.evaluate_script(&cmd_js("scale", "1.3")); }
-                "top" => {
-                    let on = window.is_always_on_top();
-                    window.set_always_on_top(!on);
+
+            Event::UserEvent(UserEvent::Menu(id)) => {
+                let run_js = |js: String| {
+                    if let Some(wv) = webview.as_ref() {
+                        let _ = wv.evaluate_script(&js);
+                    }
+                };
+                match id.as_str() {
+                    "feed" => run_js(cmd_js("feed", "")),
+                    "pet" => run_js(cmd_js("pet", "")),
+                    "sleep" => run_js(cmd_js("sleep", "")),
+                    "skin_lihua" => run_js(cmd_js("skin", "lihua")),
+                    "skin_capoo" => run_js(cmd_js("skin", "capoo")),
+                    "scale_s" => run_js(cmd_js("scale", "0.8")),
+                    "scale_m" => run_js(cmd_js("scale", "1")),
+                    "scale_l" => run_js(cmd_js("scale", "1.3")),
+                    "top" => window.set_always_on_top(!window.is_always_on_top()),
+                    "quit" | "t_quit" => *control_flow = ControlFlow::Exit,
+                    "t_show" => window.set_visible(!window.is_visible()),
+                    "t_come" => {
+                        let (cx, _) = cursor_pos();
+                        let (wl, _, _, _) = work_area();
+                        run_js(cmd_js("come", &(cx - wl).to_string()));
+                    }
+                    "t_auto" => set_autostart(!is_autostart()),
+                    _ => {}
                 }
-                "quit" | "t_quit" => *control_flow = ControlFlow::Exit,
-                "t_show" => {
-                    window.set_visible(!window.is_visible());
-                }
-                "t_come" => {
-                    let (cx, _) = cursor_pos();
-                    let (wl, _, _, _) = work_area();
-                    let _ = webview.evaluate_script(&cmd_js("come", &(cx - wl).to_string()));
-                }
-                "t_auto" => set_autostart(!is_autostart()),
-                _ => {}
-            },
+            }
+
             Event::UserEvent(UserEvent::Tray) => {
                 if !window.is_visible() {
                     window.set_visible(true);
                 }
             }
-            Event::UserEvent(UserEvent::HitCheck) => {
-                /* 每 200ms 用真实光标位置纠正穿透状态，锁屏/唤醒后能自愈 */
+
+            Event::UserEvent(UserEvent::Hit) => {
+                #[cfg(debug_assertions)]
+                {
+                    use std::sync::atomic::AtomicU32;
+                    static N: AtomicU32 = AtomicU32::new(0);
+                    let n = N.fetch_add(1, Ordering::Relaxed);
+                    if n % 5 == 0 {
+                        eprintln!("T{} visible={} pos={:?} rect={:?}", n, window.is_visible(), window.outer_position(), cat_rect);
+                    }
+                }
                 if !dragging && cat_rect.2 > 0 {
                     let (cx, cy) = cursor_pos();
                     let (wl, wt, _, _) = work_area();
@@ -362,43 +418,30 @@ fn main() -> wry::Result<()> {
                         let _ = window.set_ignore_cursor_events(true);
                     }
                 }
-                /* 每 5 秒重新声明一次置顶，防止唤醒后被系统降级 */
-                if last_topmost.elapsed() > Duration::from_secs(5) {
-                    last_topmost = Instant::now();
+                if last_top.elapsed() > Duration::from_secs(5) {
+                    last_top = Instant::now();
                     if window.is_always_on_top() {
                         window.set_always_on_top(false);
                         window.set_always_on_top(true);
                     }
                 }
             }
+
             Event::UserEvent(UserEvent::Quit) => *control_flow = ControlFlow::Exit,
+
             Event::UserEvent(UserEvent::Input(kind, data)) => {
-                let payload = serde_json::json!({ "kind": kind, "data": data });
-                let _ = webview.evaluate_script(&format!("window.__petEmit('input', {})", payload));
+                if let Some(wv) = webview.as_ref() {
+                    let payload = serde_json::json!({ "kind": kind, "data": data });
+                    let _ = wv.evaluate_script(&format!("window.__petEmit('input', {})", payload));
+                }
             }
+
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
                 *control_flow = ControlFlow::Exit
             }
             _ => {}
         }
 
-        // 保持 tray 存活
-        let _ = &tray;
+        let _ = (&tray_opt, &menu_opt);
     });
-}
-
-fn key_to_char(k: rdev::Key) -> Option<String> {
-    use rdev::Key::*;
-    let s = match k {
-        KeyA => "a", KeyB => "b", KeyC => "c", KeyD => "d", KeyE => "e",
-        KeyF => "f", KeyG => "g", KeyH => "h", KeyI => "i", KeyJ => "j",
-        KeyK => "k", KeyL => "l", KeyM => "m", KeyN => "n", KeyO => "o",
-        KeyP => "p", KeyQ => "q", KeyR => "r", KeyS => "s", KeyT => "t",
-        KeyU => "u", KeyV => "v", KeyW => "w", KeyX => "x", KeyY => "y", KeyZ => "z",
-        Num0 => "0", Num1 => "1", Num2 => "2", Num3 => "3", Num4 => "4",
-        Num5 => "5", Num6 => "6", Num7 => "7", Num8 => "8", Num9 => "9",
-        Space => " ",
-        _ => return None,
-    };
-    Some(s.to_string())
 }
