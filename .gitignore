@@ -12,5 +12,5 @@ Thumbs.db
 desktop/.DS_Store
 *.log
 
-# Rust 试验目录（当前未启用）
-rust/
+# Rust 构建产物
+rust/target/
