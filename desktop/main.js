@@ -63,6 +63,18 @@ function createWindow() {
   win.setIgnoreMouseEvents(true, { forward: true });
   win.loadFile(path.join(ROOT, 'index.html'), { query: { desktop: '1' } });
 
+  /* 渲染进程崩溃 / 卡死时自动恢复（睡眠唤醒后偶发） */
+  win.webContents.on('render-process-gone', (_e, details) => {
+    console.error('[pet] renderer gone:', details && details.reason);
+    if (!win || win.isDestroyed()) return;
+    setTimeout(() => { if (win && !win.isDestroyed()) win.reload(); }, 400);
+  });
+  win.webContents.on('unresponsive', () => {
+    console.error('[pet] renderer unresponsive');
+    if (!win || win.isDestroyed()) return;
+    setTimeout(() => { if (win && !win.isDestroyed()) win.reload(); }, 400);
+  });
+
   win.webContents.on('did-finish-load', () => {
     win.webContents.send('pet:chase-changed', chaseOn);
     win.webContents.send('pet:mimic-changed', mimicOn);
